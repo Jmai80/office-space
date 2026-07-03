@@ -60,5 +60,12 @@ export function buildWalls(wallSpecs, height, defaultMaterial) {
     }
   }
 
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true
+      obj.receiveShadow = true
+    }
+  })
+
   return group
 }

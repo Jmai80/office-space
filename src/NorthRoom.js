@@ -4,6 +4,9 @@ import { createMirror } from './Mirror.js'
 import { createCabinet } from './Cabinet.js'
 import { createLamp } from './Lamp.js'
 import { createPlant } from './Plant.js'
+import { createBoard, deStijlFace, modernFace } from './Board.js'
+import { createGlassWall } from './GlassWall.js'
+import { createPrinter, createServerRack } from './Appliance.js'
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
@@ -30,6 +33,49 @@ export function createNorthRoom() {
   const plant = createPlant()
   plant.position.set(18, 0, -4) // nordöstra hörnet
   room.add(plant)
+
+  // två tavlor på västra väggen
+  const painting1 = createBoard({ width: 2.4, height: 1.2, faceMaterial: deStijlFace() })
+  painting1.position.set(-19.88, 1.2, -2)
+  painting1.rotation.y = Math.PI / 2
+  room.add(painting1)
+
+  const painting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: deStijlFace() })
+  painting2.position.set(-19.88, 1.2, 2)
+  painting2.rotation.y = Math.PI / 2
+  painting2.rotation.z = Math.PI
+  room.add(painting2)
+
+  // en modernistisk tavla på södra väggen
+  const painting3 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
+  painting3.position.set(-12, 1.2, 5.88)
+  painting3.rotation.y = Math.PI
+  room.add(painting3)
+
+  // planta i sydvästra hörnet
+  const plant2 = createPlant()
+  plant2.position.set(-18, 0, 4)
+  room.add(plant2)
+
+  // glasvägg som skärmar av västra delen
+  const glassWall = createGlassWall({ width: 11.5, height: 3, doorWidth: 1.4 })
+  glassWall.position.set(-7, 0, 0)
+  glassWall.rotation.y = Math.PI/2
+  room.add(glassWall)
+
+  // en skrivare på ett skrivbord på västra sidan av glasväggen
+  const desk2 = createDesk({monitor: false})
+  desk2.position.set(-15, 0, -5.3)
+  room.add(desk2)
+
+  const printer = createPrinter()
+  printer.position.set(-15, 0.7, -5.3)
+  room.add(printer)
+
+  const serverRack = createServerRack({width: 1.6, depth: 0.6, height: 1.8 })
+  serverRack.position.set(-15, 0, 5.3)
+  serverRack.rotation.y = Math.PI
+  room.add(serverRack)
 
   return room
 }

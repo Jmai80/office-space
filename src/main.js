@@ -61,7 +61,8 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(18, 0, 12)
+player.position.set(10, 0, 0)
+player.rotation.y = Math.PI / 2
 scene.add(player)
 
 // input
