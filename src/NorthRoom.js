@@ -7,6 +7,8 @@ import { createPlant } from './Plant.js'
 import { createBoard, deStijlFace, modernFace } from './Board.js'
 import { createGlassWall } from './GlassWall.js'
 import { createPrinter, createServerRack } from './Appliance.js'
+import { createBookshelf } from './Bookshelf.js'
+import { createWallClock } from './Appliance.js'
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
@@ -53,7 +55,7 @@ export function createNorthRoom() {
   room.add(painting3)
 
   // planta i sydvästra hörnet
-  const plant2 = createPlant()
+  const plant2 = createPlant({height: 2})
   plant2.position.set(-18, 0, 4)
   room.add(plant2)
 
@@ -76,6 +78,16 @@ export function createNorthRoom() {
   serverRack.position.set(-15, 0, 5.3)
   serverRack.rotation.y = Math.PI
   room.add(serverRack)
+
+  // en bokhylla vid norra väggen innanför glasväggen
+  const bookshelf = createBookshelf({ width: 1.6, height: 2.2, depth: 0.4 })
+  bookshelf.position.set(-10, 0, -5.7)
+  room.add(bookshelf)
+
+  // väggklocka till vänster om bokhyllan
+  const wallClock = createWallClock( { radius: .7 } )
+  wallClock.position.set(-13, 2, -5.7)
+  room.add(wallClock)
 
   return room
 }

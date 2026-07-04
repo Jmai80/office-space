@@ -1,0 +1,73 @@
+import * as THREE from 'three'
+
+function wcSignMaterial() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#dfe2e5'
+  ctx.fillRect(0, 0, 128, 128)
+  ctx.fillStyle = '#33343a'
+  // herr: huvud, kropp, ben
+  ctx.beginPath(); ctx.arc(40, 30, 10, 0, Math.PI * 2); ctx.fill()
+  ctx.fillRect(30, 44, 20, 34)
+  ctx.fillRect(31, 80, 7, 26)
+  ctx.fillRect(42, 80, 7, 26)
+  // dam: huvud, klänning (triangel), ben
+  ctx.beginPath(); ctx.arc(88, 30, 10, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(88, 44); ctx.lineTo(70, 82); ctx.lineTo(106, 82)
+  ctx.closePath(); ctx.fill()
+  ctx.fillRect(80, 82, 6, 24)
+  ctx.fillRect(92, 82, 6, 24)
+  // skiljelinje
+  ctx.fillRect(62, 24, 3, 82)
+  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+}
+
+// Dörr. Origo = GÅNGJÄRNSLINJEN vid golvet; bladet sträcker sig
+// längs lokala +X. Placera gruppen där gångjärnet ska sitta och
+// rotera så bladet spänner över öppningen. sign: 'wc' ger toalettskylt.
+export function createDoor({
+  width = 0.88, height = 2.05, thickness = 0.045,
+  color = 0xf0efe9, sign = null, ajar = 0.3,
+} = {}) {
+  const door = new THREE.Group()
+
+  const hinge = new THREE.Group()
+  door.add(hinge)
+
+  const leafMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), leafMat)
+  leaf.position.set(width / 2, height / 2, 0)
+  hinge.add(leaf)
+
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  for (const dz of [1, -1]) { // handtag på båda sidor
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8), steel)
+    handle.rotation.z = Math.PI / 2
+    handle.position.set(width - 0.1, 1.0, dz * (thickness / 2 + 0.02))
+    hinge.add(handle)
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), steel)
+    mount.rotation.x = Math.PI / 2
+    mount.position.set(width - 0.15, 1.0, dz * (thickness / 2 + 0.012))
+    hinge.add(mount)
+  }
+
+  if (sign === 'wc') {
+    const signMat = wcSignMaterial()
+    for (const dz of [1, -1]) {
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), signMat)
+      plate.position.set(width / 2, 1.55, dz * (thickness / 2 + 0.002))
+      plate.rotation.y = dz === 1 ? 0 : Math.PI
+      hinge.add(plate)
+    }
+  }
+
+  hinge.rotation.y = ajar // på glänt tills interaktion finns
+  door.userData = { hinge, ajar } // framtida öppna/stäng: hinge.rotation.y
+
+  door.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
+  return door
+}

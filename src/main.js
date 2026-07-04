@@ -61,9 +61,19 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(10, 0, 0)
-player.rotation.y = Math.PI / 2
+player.position.set(12.5, 0, 0.5)
+player.rotation.y = -2.4
 scene.add(player)
+
+// ── debug-HUD: spelarens position ──
+const hud = document.createElement('div')
+hud.style.cssText = `
+  position: fixed; top: 10px; left: 10px; z-index: 10;
+  font: 13px/1.5 monospace; color: #9fe8a0;
+  background: rgba(0, 0, 0, 0.55); padding: 6px 10px;
+  border-radius: 6px; pointer-events: none; white-space: pre;
+`
+document.body.appendChild(hud)
 
 // input
 const clock = new THREE.Clock()
@@ -84,6 +94,10 @@ function animate() {
   const delta = clock.getDelta()
 
   player.update(delta, keys, colliders)
+
+  hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
+                + `z: ${player.position.z.toFixed(2)}\n`
+                + `rot: ${player.rotation.y.toFixed(2)}`
 
   desiredCameraPos.copy(cameraOffset)
   player.localToWorld(desiredCameraPos)

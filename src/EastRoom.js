@@ -5,6 +5,8 @@ import { createChair } from './Chair.js'
 import { createCabinet } from './Cabinet.js'
 import { createTable } from './Table.js'
 import { createWaterCooler, createRadio, createVendingMachine } from './Appliance.js'
+import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
+import { createGlassWall } from './GlassWall.js'
 
 // Östra rummet. Origo i rummets mitt; placeras med set(14, 0, 0) i main.js.
 export function createEastRoom() {
@@ -12,13 +14,8 @@ export function createEastRoom() {
 
   // planta i nordöstra hörnet
   const plant = createPlant()
-  plant.position.set(4.5, 0, -6.5) 
+  plant.position.set(4.5, 0, -6.5)
   room.add(plant)
-
-  // planta i sydöstra hörnet
-  const plant2 = createPlant()
-  plant2.position.set(4.5, 0, 6.5)
-  room.add(plant2)
 
   // modern målning på bortre väggen (−z), vänd in i rummet (+z)
   const modernPainting = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
@@ -47,6 +44,41 @@ export function createEastRoom() {
   cabinet.position.set(0, 0, 7.5)
   cabinet.rotation.y = Math.PI
   room.add(cabinet)
+
+  // ── inglasad kökshörna i sydöst ──
+  // kakel golv-till-tak på BÅDA väggarna, från glaset ända in i hörnet
+  const tiledWallSouth = createTiledWall({ width: 3.48, height: 3 })
+  tiledWallSouth.position.set(4.14, 1.5, 7.88) // spänner x 2.4–5.88
+  tiledWallSouth.rotation.y = Math.PI
+  room.add(tiledWallSouth)
+
+  const tiledWallEast = createTiledWall({ width: 3.44, height: 3 })
+  tiledWallEast.position.set(5.87, 1.5, 6.16) // spänner z 4.44–7.88
+  tiledWallEast.rotation.y = -Math.PI / 2
+  room.add(tiledWallEast)
+
+  // pentry längs södra väggen
+  const kitchenette = createKitchenette({ width: 2.4 })
+  kitchenette.position.set(4.2, 0, 7.55)
+  kitchenette.rotation.y = Math.PI
+  room.add(kitchenette)
+
+  // kylskåp på östra väggen inne i köksdelen
+  const fridge = createFridge()
+  fridge.position.set(5.5, 0, 5.6)
+  fridge.rotation.y = -Math.PI / 2
+  room.add(fridge)
+
+  // glasvägg med dörr, tvärs över rummet framför pentryt (löper i x-led)
+  const kitchenGlassFront = createGlassWall({ width: 3.5, doorWidth: 1.4 })
+  kitchenGlassFront.position.set(4.15, 0, 4.4) // spänner x 2.4–5.9
+  room.add(kitchenGlassFront)
+
+  // hel glasvägg utan dörr som stänger långsidan (löper i z-led)
+  const kitchenGlassSide = createGlassWall({ width: 3.44, doorWidth: 0 })
+  kitchenGlassSide.position.set(2.4, 0, 6.16) // spänner z 4.44–7.88
+  kitchenGlassSide.rotation.y = Math.PI / 2
+  room.add(kitchenGlassSide)
 
   // bord med stolar i nordöstra hörnet, radio på bordet
   const table2 = createTable({ width: 2.5, depth: 1.4, height: 0.9 })
@@ -105,11 +137,18 @@ export function createEastRoom() {
   waterCooler.rotation.y = Math.PI / 3.9
   room.add(waterCooler)
 
-  // vending machine till vänster om ingången, vänd mot rummet
+  // vending machines vid västra väggen: snacks + dryck sida vid sida
   const vendingMachine = createVendingMachine({ width: 1.2, height: 2.2, depth: 0.6 })
-  vendingMachine.position.set(-4.5, 0, -2)
+  vendingMachine.position.set(-5.5, 0, -3)
   vendingMachine.rotation.y = Math.PI / 2
   room.add(vendingMachine)
+
+  const drinkMachine = createVendingMachine({
+    width: 1.0, height: 2.0, depth: 0.6, color: 0x2456a8, label: 'DRYCK',
+  })
+  drinkMachine.position.set(-5.5, 0, -1.5)
+  drinkMachine.rotation.y = Math.PI / 2
+  room.add(drinkMachine)
 
   return room
 }

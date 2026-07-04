@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 
-// Glasvägg/partition med dörr. Byggs längs sin lokala X-axel, centrerad i
+// Glasvägg/partition. Byggs längs sin lokala X-axel, centrerad i
 // origo, golvet vid y=0. Rotera vid placering om den ska löpa annan väg.
+// doorWidth: 0 ger en HEL vägg utan dörr.
 export function createGlassWall({
   width      = 4,
   height     = 3,
@@ -14,15 +15,14 @@ export function createGlassWall({
     color: frameColor, metalness: 0.3, roughness: 0.6,
   })
 
-  // ── det nya: ett genomskinligt material ──
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0xaad4e5,
-    transparent: true,   // slå på genomskinlighet
-    opacity: 0.22,       // 0 = osynlig, 1 = helt ogenomskinlig
+    transparent: true,
+    opacity: 0.22,
     roughness: 0.05,
     metalness: 0,
     side: THREE.DoubleSide,
-    depthWrite: false,   // låt det som står bakom rita igenom korrekt
+    depthWrite: false,
   })
 
   const t     = 0.06   // ramens djup (z-tjocklek)
@@ -32,7 +32,6 @@ export function createGlassWall({
   const halfW = width / 2
   const halfD = doorWidth / 2
 
-  // hjälpare så vi slipper upprepa oss
   const addBox = (w, h, x, y) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), frameMat)
     m.position.set(x, y, 0)
@@ -45,15 +44,12 @@ export function createGlassWall({
   }
   const addPost = (x) => addBox(postW, height, x, height / 2)
 
-  // golv- och taklist över hela bredden
+  // golv- och taklist över hela bredden + ändposter
   addBox(width, railH, 0, railH / 2)
   addBox(width, railH, 0, height - railH / 2)
-
-  // ändposter + dörrposter
   addPost(-halfW); addPost(halfW)
-  addPost(-halfD); addPost(halfD)
 
-  // glaspartier till vänster och höger om dörren, indelade i rutor (~1,6 m)
+  // glaspartier indelade i rutor (~1,6 m)
   const glassBottom = railH
   const panelH = height - 2 * railH
 
@@ -64,34 +60,40 @@ export function createGlassWall({
     for (let i = 0; i < panels; i++) {
       const x = from + panelW * (i + 0.5)
       addGlass(panelW - postW, panelH, x, glassBottom + panelH / 2)
-      if (i > 0) addPost(from + panelW * i) // mullion mellan rutorna
+      if (i > 0) addPost(from + panelW * i)
     }
   }
-  fillSection(-halfW, -halfD)
-  fillSection(halfD, halfW)
 
-  // glas ovanför dörren (transom) + en list, precis som ett överstycke
-  const transomH = (height - railH) - doorH
-  if (transomH > 0) addGlass(doorWidth, transomH, 0, doorH + transomH / 2)
-  addBox(doorWidth, railH, 0, doorH)
+  if (doorWidth > 0) {
+    // dörrposter, glas på var sida, transom och dörrblad – som förut
+    addPost(-halfD); addPost(halfD)
+    fillSection(-halfW, -halfD)
+    fillSection(halfD, halfW)
 
-  // ── glasdörr på ett gångjärn, lätt öppen (samma trick som laptopen) ──
-  const hinge = new THREE.Group()
-  hinge.position.set(-halfD + postW / 2, 0, 0)
-  wall.add(hinge)
+    const transomH = (height - railH) - doorH
+    if (transomH > 0) addGlass(doorWidth, transomH, 0, doorH + transomH / 2)
+    addBox(doorWidth, railH, 0, doorH)
 
-  const leafW = doorWidth - postW
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH - 0.04, 0.02), glassMat)
-  leaf.position.set(leafW / 2, (doorH - 0.04) / 2, 0) // gångjärnskanten i origo
-  hinge.add(leaf)
+    const hinge = new THREE.Group()
+    hinge.position.set(-halfD + postW / 2, 0, 0)
+    wall.add(hinge)
 
-  const handle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.015, 0.2, 8), frameMat
-  )
-  handle.position.set(leafW - 0.08, doorH / 2, 0.04)
-  hinge.add(handle)
+    const leafW = doorWidth - postW
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH - 0.04, 0.02), glassMat)
+    leaf.position.set(leafW / 2, (doorH - 0.04) / 2, 0)
+    hinge.add(leaf)
 
-  hinge.rotation.y = -0.5 // öppna dörren en aning
+    const handle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 0.2, 8), frameMat
+    )
+    handle.position.set(leafW - 0.08, doorH / 2, 0.04)
+    hinge.add(handle)
+
+    hinge.rotation.y = -0.5
+  } else {
+    // ingen dörr: fyll hela spannet med glasrutor
+    fillSection(-halfW, halfW)
+  }
 
   return wall
 }

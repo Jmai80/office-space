@@ -149,31 +149,121 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
 // ─────────────────────────────────────────────────────────────
 // Skrivare/kopiator – låda + pappersfack + kontrollpanel med lampa.
 // ─────────────────────────────────────────────────────────────
-export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color = 0x3a3a3d } = {}) {
+export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color = 0xd8d5ce } = {}) {
   const printer = new THREE.Group()
-  const bodyMat = new THREE.MeshStandardMaterial({ color })
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a })
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), bodyMat)
-  body.position.y = height / 2
-  printer.add(body)
+  const bodyMat  = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const darkMat  = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.7 })
+  const paperMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.9 })
 
-  // pappersfack som sticker ut framtill
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(width * 0.8, 0.03, 0.12), darkMat)
-  tray.position.set(0, height * 0.3, depth / 2 + 0.06)
+  // ── kropp i två våningar: bred bas + smalare topp = skrivarsiluetten ──
+  const baseH = height * 0.55
+  const base = new THREE.Mesh(new THREE.BoxGeometry(width, baseH, depth), bodyMat)
+  base.position.y = baseH / 2
+  printer.add(base)
+
+  const topH = height * 0.38
+  const top = new THREE.Mesh(new THREE.BoxGeometry(width * 0.9, topH, depth * 0.8), bodyMat)
+  top.position.set(0, baseH + topH / 2, -depth * 0.06)
+  printer.add(top)
+
+  // skarvlinje = "scannerlocket" (billigaste detaljen i hela bygget)
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(width * 0.9, 0.006, depth * 0.8), darkMat)
+  seam.position.set(0, baseH + topH - 0.02, -depth * 0.06)
+  printer.add(seam)
+
+  const frontZ = depth / 2
+
+  // ── utskriftstråg: mörk öppning + utstickande tråg med pappersbunt ──
+  const slot = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.7, 0.035, 0.01),
+    new THREE.MeshStandardMaterial({ color: 0x0e0e10 })
+  )
+  slot.position.set(0, baseH - 0.05, frontZ + 0.005)
+  printer.add(slot)
+
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(width * 0.6, 0.012, 0.16), darkMat)
+  tray.position.set(0, baseH - 0.075, frontZ + 0.08)
   printer.add(tray)
 
-  // kontrollpanel + statuslampa (emissive, som lampans glödlampa)
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(width * 0.3, 0.02, 0.08), darkMat)
-  panel.position.set(width * 0.25, height + 0.01, depth * 0.25)
+  const paperStack = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.42, 0.008, 0.14), paperMat)
+  paperStack.position.set(0, baseH - 0.062, frontZ + 0.085)
+  paperStack.rotation.y = 0.04 // buntar ligger aldrig perfekt rakt
+  printer.add(paperStack)
+
+  // ── inmatningsficka bak: lutat stöd + papper som sticker upp ──
+  const feed = new THREE.Group()
+  const support = new THREE.Mesh(new THREE.BoxGeometry(width * 0.55, 0.16, 0.012), darkMat)
+  support.position.y = 0.08
+  feed.add(support)
+  const feedPaper = new THREE.Mesh(new THREE.BoxGeometry(width * 0.44, 0.15, 0.002), paperMat)
+  feedPaper.position.set(0, 0.1, 0.008)
+  feed.add(feedPaper)
+  feed.position.set(0, baseH + topH * 0.8, -depth * 0.42)
+  feed.rotation.x = 0.35 // hela fickan lutar bakåt (hinge-mönstret)
+  printer.add(feed)
+
+  // ── logga: canvas-textur, radioskalans teknik utan glöd ──
+  function logoMaterial() {
+    const canvas = document.createElement('canvas')
+    canvas.width = 128
+    canvas.height = 32
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#d8d5ce'
+    ctx.fillRect(0, 0, 128, 32)
+    ctx.font = 'bold 17px sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#33343a'
+    ctx.fillText('LUMIO 340', 64, 17)
+    return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+  }
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.032), logoMaterial())
+  logo.position.set(-width * 0.28, baseH * 0.45, frontZ + 0.002)
+  printer.add(logo)
+
+  // ── kontrollpanel: lutad platta med display, knappar och två lampor ──
+  const panel = new THREE.Group()
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(width * 0.34, 0.015, 0.11), darkMat)
+  panel.add(plate)
+  const display = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.2, 0.004, 0.045),
+    new THREE.MeshStandardMaterial({ color: 0x14331e, emissive: 0x35c96a, emissiveIntensity: 0.6 })
+  )
+  display.position.set(-0.02, 0.01, -0.02)
+  panel.add(display)
+  for (let i = 0; i < 3; i++) {
+    const btn = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.008, 0.006, 10),
+      new THREE.MeshStandardMaterial({ color: 0x8a8a90 })
+    )
+    btn.position.set(-0.045 + i * 0.035, 0.01, 0.035)
+    panel.add(btn)
+  }
+
+  const powerLed = new THREE.Mesh(
+    new THREE.SphereGeometry(0.006, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2ecc71, emissive: 0x2ecc71, emissiveIntensity: 1.4 })
+  )
+  powerLed.position.set(0.07, 0.012, -0.03)
+  panel.add(powerLed)
+
+  const busyLedMat = new THREE.MeshStandardMaterial({
+    color: 0xf0a030, emissive: 0xf0a030, emissiveIntensity: 1.4 })
+  const busyLed = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 8), busyLedMat)
+  busyLed.position.set(0.07, 0.012, 0.0)
+  panel.add(busyLed)
+
+  panel.position.set(width * 0.24, baseH + 0.01, frontZ - 0.07)
+  panel.rotation.x = -0.3 // vinklad mot användaren
   printer.add(panel)
 
-  const light = new THREE.Mesh(
-    new THREE.SphereGeometry(0.01, 8, 8),
-    new THREE.MeshStandardMaterial({ color: 0x4caf50, emissive: 0x4caf50, emissiveIntensity: 1.5 })
-  )
-  light.position.set(width * 0.25, height + 0.02, depth * 0.15)
-  printer.add(light)
+  // gul lampa blinkar långsamt – "jobb pågår" (serverrackets teknik)
+  base.onBeforeRender = () => {
+    const t = performance.now() / 1000
+    busyLedMat.emissiveIntensity = Math.sin(t * 2.5) > 0.4 ? 1.6 : 0.15
+  }
 
   return shadowify(printer)
 }
@@ -182,7 +272,7 @@ export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color 
 // Automat – hög låda med genomskinlig glasfront (samma teknik
 // som glasväggen) och antydda produktrader innanför.
 // ─────────────────────────────────────────────────────────────
-export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, color = 0xb02c2c } = {}) {
+export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, color = 0xb02c2c, label = 'SNACKS' } = {}) {
   const machine = new THREE.Group()
 
   const bodyMat   = new THREE.MeshStandardMaterial({ color, roughness: 0.45 })
@@ -220,7 +310,7 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillStyle = '#ffd75e'
-    ctx.fillText('SNACKS', 128, 34)
+    ctx.fillText(label, 128, 34)
     const tex = new THREE.CanvasTexture(canvas)
     return new THREE.MeshStandardMaterial({
       map: tex, emissive: 0xffffff, emissiveIntensity: 0.7, emissiveMap: tex,
@@ -623,4 +713,252 @@ export function createRadio({ width = 0.5, color = 0x6b4426 } = {}) {
   radio.userData = { needle, tuningKnob, volumeKnob, dialX, stationOffsets, station: 0 }
 
   return shadowify(radio)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Kaffebryggare – bänkobjekt (ställs ovanpå möbler, som radion).
+// ─────────────────────────────────────────────────────────────
+export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
+  const maker = new THREE.Group()
+  const s = width / 0.3
+  const depth = 0.26 * s
+  const height = 0.38 * s
+
+  const bodyMat  = new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x9a9aa0, metalness: 0.6, roughness: 0.3 })
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xd8ecf2, transparent: true, opacity: 0.25, roughness: 0.05,
+    side: THREE.DoubleSide, depthWrite: false,
+  })
+  const coffeeMat = new THREE.MeshStandardMaterial({ color: 0x2f1a0d, roughness: 0.3 })
+
+  // bottenplatta med varmhållningsplatta
+  const base = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05 * s, depth), bodyMat)
+  base.position.y = 0.025 * s
+  maker.add(base)
+
+  const hotplate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085 * s, 0.085 * s, 0.008 * s, 20),
+    new THREE.MeshStandardMaterial({
+      color: 0x1a1a1c, emissive: 0x8a2f10, emissiveIntensity: 0.35, // varm glöd
+    })
+  )
+  hotplate.position.set(0, 0.054 * s, depth * 0.14)
+  maker.add(hotplate)
+
+  // ryggpelare + bryggöverhäng
+  const column = new THREE.Mesh(
+    new THREE.BoxGeometry(width, height - 0.05 * s, 0.09 * s), bodyMat)
+  column.position.set(0, 0.05 * s + (height - 0.05 * s) / 2, -depth / 2 + 0.045 * s)
+  maker.add(column)
+
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(width * 0.92, 0.09 * s, depth * 0.75), bodyMat)
+  head.position.set(0, height - 0.045 * s, -depth * 0.1)
+  maker.add(head)
+
+  // munstycke under huvudet
+  const nozzle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012 * s, 0.008 * s, 0.03 * s, 10), steelMat)
+  nozzle.position.set(0, height - 0.1 * s, depth * 0.14)
+  maker.add(nozzle)
+
+  // kannan: glas ytterst, kaffe innerst (flask-lärdomen), handtag + lock
+  const carafe = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07 * s, 0.075 * s, 0.14 * s, 16), glassMat)
+  carafe.position.set(0, 0.058 * s + 0.07 * s, depth * 0.14)
+  carafe.renderOrder = 1
+  maker.add(carafe)
+
+  const coffee = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.064 * s, 0.069 * s, 0.07 * s, 16), coffeeMat)
+  coffee.position.set(0, 0.058 * s + 0.035 * s, depth * 0.14)
+  maker.add(coffee)
+
+  const lid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.072 * s, 0.072 * s, 0.015 * s, 16), bodyMat)
+  lid.position.set(0, 0.058 * s + 0.147 * s, depth * 0.14)
+  maker.add(lid)
+
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.015 * s, 0.1 * s, 0.03 * s), bodyMat)
+  handle.position.set(0.095 * s, 0.058 * s + 0.07 * s, depth * 0.14)
+  maker.add(handle)
+
+  // logga + display + knapp på huvudets front
+  function logoMaterial(text, bg, fg) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 128; canvas.height = 32
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 32)
+    ctx.font = 'bold 16px sans-serif'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    ctx.fillStyle = fg; ctx.fillText(text, 64, 17)
+    return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+  }
+  const logo = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.1 * s, 0.025 * s), logoMaterial('BRYGGO 60', '#2e2e33', '#c8c8cc'))
+  logo.position.set(0, height - 0.045 * s, -depth * 0.1 + depth * 0.375 + 0.002)
+  maker.add(logo)
+
+  const led = new THREE.Mesh(
+    new THREE.SphereGeometry(0.006 * s, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe74c3c, emissive: 0xe74c3c, emissiveIntensity: 1.4 })
+  )
+  led.position.set(width * 0.32, height - 0.045 * s, -depth * 0.1 + depth * 0.375 + 0.004)
+  maker.add(led)
+
+  maker.userData = { hotplate, led } // för framtida brygg-interaktion
+  return shadowify(maker)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Väggklocka – VÄGGOBJEKT: origo i baksidans mitt, växer ut i +z.
+// Visarna går i realtid via onBeforeRender.
+// ─────────────────────────────────────────────────────────────
+export function createWallClock({ radius = 0.22 } = {}) {
+  const clock = new THREE.Group()
+
+  const rim = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, 0.035, 32),
+    new THREE.MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.4 })
+  )
+  rim.rotation.x = Math.PI / 2 // fäll cylindern så den ligger mot väggen
+  rim.position.z = 0.0175
+  clock.add(rim)
+
+  // urtavla: canvas med streck och siffror
+  const canvas = document.createElement('canvas')
+  canvas.width = 256; canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#f2ecdd'
+  ctx.beginPath(); ctx.arc(128, 128, 128, 0, Math.PI * 2); ctx.fill()
+  ctx.strokeStyle = '#333'; ctx.fillStyle = '#333'
+  ctx.font = 'bold 26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2
+    const long = i % 5 === 0
+    ctx.lineWidth = long ? 3 : 1
+    ctx.beginPath()
+    ctx.moveTo(128 + Math.sin(a) * 118, 128 - Math.cos(a) * 118)
+    ctx.lineTo(128 + Math.sin(a) * (long ? 100 : 110), 128 - Math.cos(a) * (long ? 100 : 110))
+    ctx.stroke()
+    if (long) {
+      const n = i / 5 === 0 ? 12 : i / 5
+      ctx.fillText(String(n), 128 + Math.sin(a) * 82, 128 - Math.cos(a) * 82)
+    }
+  }
+  const face = new THREE.Mesh(
+    new THREE.CircleGeometry(radius * 0.9, 32),
+    new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+  )
+  face.position.z = 0.036
+  clock.add(face)
+
+  // visare: en mesh per pivot, förskjuten så pivoten sitter i visarens ÄNDE
+  function makeHand(len, w, color, z) {
+    const pivot = new THREE.Group()
+    const hand = new THREE.Mesh(
+      new THREE.BoxGeometry(w, len, 0.004),
+      new THREE.MeshStandardMaterial({ color })
+    )
+    hand.position.y = len / 2 - w // sticker ut lite bakom centrum, som riktiga visare
+    pivot.add(hand)
+    pivot.position.z = z
+    return pivot
+  }
+  const hourHand   = makeHand(radius * 0.5,  0.014, 0x222222, 0.040)
+  const minuteHand = makeHand(radius * 0.72, 0.010, 0x222222, 0.044)
+  const secondHand = makeHand(radius * 0.78, 0.004, 0xc0392b, 0.048)
+  clock.add(hourHand, minuteHand, secondHand)
+
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, 0.01, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc0392b })
+  )
+  hub.rotation.x = Math.PI / 2
+  hub.position.z = 0.05
+  clock.add(hub)
+
+  // realtid: negativ rotation = medurs sett framifrån (+z)
+  face.onBeforeRender = () => {
+    const t = new Date()
+    const sec = t.getSeconds() + t.getMilliseconds() / 1000
+    const min = t.getMinutes() + sec / 60
+    const hr  = (t.getHours() % 12) + min / 60
+    secondHand.rotation.z = -(sec / 60) * Math.PI * 2
+    minuteHand.rotation.z = -(min / 60) * Math.PI * 2
+    hourHand.rotation.z   = -(hr / 12) * Math.PI * 2
+  }
+
+  clock.userData = { hourHand, minuteHand, secondHand }
+  return shadowify(clock)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Strömbrytare – VÄGGOBJEKT. Vippan sitter på en hinge-grupp;
+// framtida interaktion vinklar bara hinge.rotation.x.
+// ─────────────────────────────────────────────────────────────
+export function createLightSwitch({ color = 0xe6e3dc } = {}) {
+  const sw = new THREE.Group()
+  const plateMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.13, 0.012), plateMat)
+  plate.position.z = 0.006
+  sw.add(plate)
+
+  const hinge = new THREE.Group() // gångjärn i vippans mitt
+  hinge.position.z = 0.012
+  const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.012), plateMat)
+  rocker.position.z = 0.006
+  hinge.add(rocker)
+  hinge.rotation.x = 0.12 // "på"-läge: överkanten intryckt
+  sw.add(hinge)
+
+  sw.userData = { hinge, on: true } // interaktion: hinge.rotation.x = ±0.12
+  return shadowify(sw)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Kodpanel/larmdosa – VÄGGOBJEKT. Display + knappsats + status-LED.
+// ─────────────────────────────────────────────────────────────
+export function createKeypad({ color = 0x3a3a40 } = {}) {
+  const pad = new THREE.Group()
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const keyMat  = new THREE.MeshStandardMaterial({ color: 0xd8d8dc, roughness: 0.4 })
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.018), bodyMat)
+  plate.position.z = 0.009
+  pad.add(plate)
+
+  const display = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.02, 0.004),
+    new THREE.MeshStandardMaterial({ color: 0x14331e, emissive: 0x35c96a, emissiveIntensity: 0.8 })
+  )
+  display.position.set(0, 0.05, 0.019)
+  pad.add(display)
+
+  // status-lampor: röd (larmat) lyser, grön väntar på rätt kod
+  const redMat = new THREE.MeshStandardMaterial({
+    color: 0xe74c3c, emissive: 0xe74c3c, emissiveIntensity: 1.4 })
+  const greenMat = new THREE.MeshStandardMaterial({
+    color: 0x2ecc71, emissive: 0x2ecc71, emissiveIntensity: 0.1 })
+  const redLed = new THREE.Mesh(new THREE.SphereGeometry(0.005, 8, 8), redMat)
+  redLed.position.set(-0.015, 0.068, 0.019)
+  pad.add(redLed)
+  const greenLed = new THREE.Mesh(new THREE.SphereGeometry(0.005, 8, 8), greenMat)
+  greenLed.position.set(0.015, 0.068, 0.019)
+  pad.add(greenLed)
+
+  // knappsats 3×4
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 3; c++) {
+      const key = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.006), keyMat)
+      key.position.set((c - 1) * 0.024, 0.028 - r * 0.021, 0.021)
+      pad.add(key)
+    }
+  }
+
+  pad.userData = { redMat, greenMat, display } // larm av/på = byt intensitet
+  return shadowify(pad)
 }
