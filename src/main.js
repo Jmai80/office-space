@@ -48,8 +48,12 @@ for (const [room, x, z] of rooms) {
   scene.add(room)
 }
 
-// allt som spelaren och kameran kan krocka med
+// allt som spelaren och kameran kan krocka med:
+// floorplanen + det varje rum själv deklarerar som solitt
 const colliders = [floorplan]
+for (const [room] of rooms) {
+  if (room.userData.colliders) colliders.push(...room.userData.colliders)
+}
 
 // ljuset
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
@@ -61,8 +65,8 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(12.5, 0, 0.5)
-player.rotation.y = -2.4
+player.position.set(-12.5, 0, -4)
+player.rotation.y = 14
 scene.add(player)
 
 // ── debug-HUD: spelarens position ──

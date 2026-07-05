@@ -58,8 +58,8 @@ export function createDoor({
   if (sign === 'wc') {
     const signMat = wcSignMaterial()
     for (const dz of [1, -1]) {
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), signMat)
-      plate.position.set(width / 2, 1.55, dz * (thickness / 2 + 0.002))
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), signMat)
+      plate.position.set(width / 2, 1.6, dz * (thickness / 2 + 0.002))
       plate.rotation.y = dz === 1 ? 0 : Math.PI
       hinge.add(plate)
     }

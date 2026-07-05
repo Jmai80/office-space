@@ -44,12 +44,17 @@ export function createTiledFloor({
 } = {}) {
   const mat = tileMaterial({
     colorA, colorB,
-    repeatX: width / (tileSize * 2), // canvasen rymmer 2 plattor per led
+    repeatX: width / (tileSize * 2),
     repeatY: depth / (tileSize * 2),
   })
+  // decal-fix: bias djupvärdena mot kameran vid djuptestet
+  mat.polygonOffset = true
+  mat.polygonOffsetFactor = -2 // skalar med ytans lutning mot kameran
+  mat.polygonOffsetUnits = -2  // konstant grundknuff
+
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), mat)
   floor.rotation.x = -Math.PI / 2
-  floor.position.y = 0.02 // nudgad över husets golv (z-fighting-regeln)
+  floor.position.y = 0.02
   floor.receiveShadow = true
   return floor
 }
@@ -529,4 +534,75 @@ export function createFridge({ width = 0.75, depth = 0.7, height = 1.9, color = 
   fridge.add(logo)
 
   return shadowify(fridge)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Badrumshylla med flaskor. VÄGGOBJEKT: origo i baksidans mitt
+// vid hyllplanets nivå, växer ut i +z.
+// ─────────────────────────────────────────────────────────────
+export function createBathShelf({ width = 0.6 } = {}) {
+  const shelf = new THREE.Group()
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+
+  // glashylla (frostad, tjock kant)
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(width, 0.012, 0.16),
+    new THREE.MeshStandardMaterial({
+      color: 0xd8ecec, transparent: true, opacity: 0.5, roughness: 0.1,
+    })
+  )
+  plate.position.z = 0.08
+  shelf.add(plate)
+
+  // två konsoler
+  for (const dx of [-1, 1]) {
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), steel)
+    bracket.position.set(dx * (width / 2 - 0.06), -0.02, 0.07)
+    shelf.add(bracket)
+  }
+
+  // flaskor: [xandel, typ, färg, rotation]
+  const bottles = [
+    [-0.32, 'pump', 0xe8e6df, 0.3],
+    [-0.05, 'tall', 0x4a8f6d, -0.2],
+    [0.18, 'tall', 0xd08a3e, 0.5],
+    [0.36, 'jar', 0xdfd9f0, 0],
+  ]
+  for (const [fx, type, color, rot] of bottles) {
+    const b = new THREE.Group()
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+    if (type === 'pump') {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.13, 12), mat)
+      body.position.y = 0.065
+      b.add(body)
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.03, 8), steel)
+      neck.position.y = 0.145
+      b.add(neck)
+      const spout = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.012), steel)
+      spout.position.set(0.012, 0.162, 0)
+      b.add(spout)
+    } else if (type === 'tall') {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.16, 12), mat)
+      body.scale.z = 0.55 // klämd = platt schampoflaska
+      body.position.y = 0.08
+      b.add(body)
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.025, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.5 }))
+      cap.scale.z = 0.55
+      cap.position.y = 0.172
+      b.add(cap)
+    } else { // jar – burk med lock
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.06, 14), mat)
+      body.position.y = 0.03
+      b.add(body)
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.014, 14), steel)
+      lid.position.y = 0.067
+      b.add(lid)
+    }
+    b.position.set(fx * width, 0.006, 0.08)
+    b.rotation.y = rot
+    shelf.add(b)
+  }
+
+  return shadowify(shelf)
 }

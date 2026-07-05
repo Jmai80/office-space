@@ -188,3 +188,153 @@ export function modernFace() {
   tex.colorSpace = THREE.SRGBColorSpace
   return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })
 }
+
+// ─────────────────────────────────────────────────────────────
+// Naivistiskt barnmotiv: hus på äng ELLER båt på vatten, med sol
+// och fåglar. Slumpat per anrop (modernFace-konventionen), men
+// motivet kan låsas: basicPaintingFace({ motif: 'house' | 'boat' }).
+// ─────────────────────────────────────────────────────────────
+export function basicPaintingFace({ motif } = {}) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 384
+  const ctx = canvas.getContext('2d')
+
+  const rand = (a, b) => a + Math.random() * (b - a)
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+  if (!motif) motif = pick(['house', 'boat'])
+
+  // himmel
+  ctx.fillStyle = '#aee3f5'
+  ctx.fillRect(0, 0, 512, 384)
+
+  // sol med strålar (loop + trigonometri, OfficeChair-mönstret i 2D)
+  const sunX = rand(390, 450)
+  const sunY = rand(58, 95)
+  ctx.fillStyle = '#ffd94a'
+  ctx.strokeStyle = '#ffd94a'
+  ctx.lineWidth = 5
+  ctx.beginPath(); ctx.arc(sunX, sunY, 32, 0, Math.PI * 2); ctx.fill()
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + rand(-0.06, 0.06) // darrig barnhand
+    ctx.beginPath()
+    ctx.moveTo(sunX + Math.cos(a) * 40, sunY + Math.sin(a) * 40)
+    ctx.lineTo(sunX + Math.cos(a) * (52 + rand(0, 8)), sunY + Math.sin(a) * (52 + rand(0, 8)))
+    ctx.stroke()
+  }
+
+  // ett moln av tre överlappande cirklar
+  const cloudX = rand(80, 200)
+  const cloudY = rand(55, 90)
+  ctx.fillStyle = '#ffffff'
+  for (const [dx, dy, r] of [[-24, 4, 20], [0, -6, 26], [26, 4, 19]]) {
+    ctx.beginPath(); ctx.arc(cloudX + dx, cloudY + dy, r, 0, Math.PI * 2); ctx.fill()
+  }
+
+  // fåglar: klassiska "måsvingar" – två bågar per fågel
+  ctx.strokeStyle = '#3a3a3a'
+  ctx.lineWidth = 3
+  const birdCount = 2 + Math.floor(rand(0, 3))
+  for (let i = 0; i < birdCount; i++) {
+    const bx = rand(150, 400)
+    const by = rand(60, 150)
+    const w = rand(11, 17)
+    ctx.beginPath()
+    ctx.moveTo(bx - w, by)
+    ctx.quadraticCurveTo(bx - w / 2, by - w * 0.9, bx, by)
+    ctx.quadraticCurveTo(bx + w / 2, by - w * 0.9, bx + w, by)
+    ctx.stroke()
+  }
+
+  if (motif === 'house') {
+    // äng med vågig kant
+    ctx.fillStyle = '#8fce7a'
+    ctx.beginPath()
+    ctx.moveTo(0, 384); ctx.lineTo(0, 252)
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.quadraticCurveTo(x + 32, 252 + rand(-12, 12), x + 64, 252)
+    }
+    ctx.lineTo(512, 384)
+    ctx.closePath(); ctx.fill()
+
+    // huset – hela gruppen lätt på sniskan (translate + rotate)
+    const hx = rand(140, 240)
+    ctx.save()
+    ctx.translate(hx, 268)
+    ctx.rotate(rand(-0.04, 0.04))
+    ctx.fillStyle = pick(['#d1493f', '#e5b13f', '#e8e2d2'])
+    ctx.fillRect(-55, -85, 110, 85)                     // kropp
+    ctx.fillStyle = '#8a4a33'
+    ctx.beginPath()                                      // tak
+    ctx.moveTo(-65, -85); ctx.lineTo(0, -140); ctx.lineTo(65, -85)
+    ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#5a3a28'
+    ctx.fillRect(-14, -42, 28, 42)                       // dörr
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(18, -70, 26, 26)                        // fönster
+    ctx.strokeStyle = '#5a3a28'
+    ctx.lineWidth = 2
+    ctx.strokeRect(18, -70, 26, 26)
+    ctx.beginPath()                                      // fönsterkors
+    ctx.moveTo(31, -70); ctx.lineTo(31, -44)
+    ctx.moveTo(18, -57); ctx.lineTo(44, -57)
+    ctx.stroke()
+    ctx.restore()
+
+    // blommor på ängen: streck-stjälk + kronprickar
+    for (let i = 0; i < 7; i++) {
+      const fx = rand(20, 492)
+      const fy = rand(300, 368)
+      ctx.strokeStyle = '#4c8a3f'
+      ctx.lineWidth = 2
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 14); ctx.stroke()
+      ctx.fillStyle = pick(['#e56a9a', '#f0f0f0', '#e5b13f'])
+      ctx.beginPath(); ctx.arc(fx, fy - 18, 5, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#ffd94a'
+      ctx.beginPath(); ctx.arc(fx, fy - 18, 2, 0, Math.PI * 2); ctx.fill()
+    }
+  } else {
+    // hav
+    ctx.fillStyle = '#4f9fd8'
+    ctx.fillRect(0, 240, 512, 144)
+
+    // båten – skrov, mast, segel, på sniskan förstås
+    const bx = rand(170, 300)
+    ctx.save()
+    ctx.translate(bx, 262)
+    ctx.rotate(rand(-0.05, 0.05))
+    ctx.fillStyle = '#7a4a2b'
+    ctx.beginPath()                                      // skrov (trapets)
+    ctx.moveTo(-70, 0); ctx.lineTo(70, 0)
+    ctx.lineTo(48, 26); ctx.lineTo(-48, 26)
+    ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = '#5a3a28'
+    ctx.lineWidth = 4
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -95); ctx.stroke() // mast
+    ctx.fillStyle = pick(['#f0f0f0', '#e56a5a', '#ffd94a'])
+    ctx.beginPath()                                      // segel
+    ctx.moveTo(4, -92); ctx.lineTo(58, -18); ctx.lineTo(4, -14)
+    ctx.closePath(); ctx.fill()
+    ctx.restore()
+
+    // vågor: vita bågar
+    ctx.strokeStyle = '#cfe8f5'
+    ctx.lineWidth = 3
+    for (let i = 0; i < 6; i++) {
+      const wx = rand(20, 460)
+      const wy = rand(300, 370)
+      ctx.beginPath()
+      ctx.arc(wx, wy, rand(10, 18), Math.PI * 0.1, Math.PI * 0.9, true)
+      ctx.stroke()
+    }
+  }
+
+  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+}
+
+// Bekvämlighetsfabrik: färdig inramad tavla i ett anrop.
+export function createBasicPainting({
+  width = 1.2, height = 0.9, motif, frameColor = 0x6b4426,
+} = {}) {
+  return createBoard({ width, height, frameColor, faceMaterial: basicPaintingFace({ motif }) })
+}
