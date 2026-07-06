@@ -8,7 +8,7 @@ import { createBoard, deStijlFace, modernFace } from './Board.js'
 import { createGlassWall } from './GlassWall.js'
 import { createPrinter, createServerRack } from './Appliance.js'
 import { createBookshelf } from './Bookshelf.js'
-import { createWallClock } from './Appliance.js'
+import { createWallClock, createKeypad } from './Appliance.js'
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
@@ -64,6 +64,12 @@ export function createNorthRoom() {
   glassWall.position.set(-7, 0, 0)
   glassWall.rotation.y = Math.PI/2
   room.add(glassWall)
+
+  // kodepanel vid ingången till teknikrummet
+  const keypad = createKeypad()
+  keypad.position.set(-7, 1.2, -0.9)
+  keypad.rotation.y = Math.PI/2
+  room.add(keypad)
 
   // en skrivare på ett skrivbord på västra sidan av glasväggen
   const desk2 = createDesk({monitor: false})

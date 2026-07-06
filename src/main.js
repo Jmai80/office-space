@@ -17,6 +17,11 @@ const camera = new THREE.PerspectiveCamera(
   75, window.innerWidth / window.innerHeight, 0.1, 1000
 )
 
+// spelarens "öron" – allt positionsljud i världen relaterar till denna.
+// Måste skapas före rooms-listan, som skickar in den i östra rummet.
+const audioListener = new THREE.AudioListener()
+camera.add(audioListener)
+
 // renderaren
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setSize(window.innerWidth, window.innerHeight)
@@ -39,10 +44,11 @@ scene.add(floorplan)
 const rooms = [
   [createNorthRoom(),   0, -14],
   [createSouthRoom(),   0,  14],
-  [createEastRoom(),   14,   0],
+  [createEastRoom(audioListener), 14, 0],
   [createWestRoom(),  -14,   0],
   [createCenterRoom(),  0,   0],
 ]
+
 for (const [room, x, z] of rooms) {
   room.position.set(x, 0, z)
   scene.add(room)
@@ -55,6 +61,12 @@ for (const [room] of rooms) {
   if (room.userData.colliders) colliders.push(...room.userData.colliders)
 }
 
+// allt som spelaren kan interagera med
+const interactables = []
+for (const [room] of rooms) {
+  if (room.userData.interactables) interactables.push(...room.userData.interactables)
+}
+
 // ljuset
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
 scene.add(ambientLight)
@@ -65,8 +77,8 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(-12.5, 0, -4)
-player.rotation.y = 14
+player.position.set(13, 0, -1)
+player.rotation.y = 25.43
 scene.add(player)
 
 // ── debug-HUD: spelarens position ──
@@ -78,6 +90,46 @@ hud.style.cssText = `
   border-radius: 6px; pointer-events: none; white-space: pre;
 `
 document.body.appendChild(hud)
+
+// ── interaktionsprompt (DOM-världen, som HUD:en) ──
+const prompt = document.createElement('div')
+prompt.style.cssText = `
+  position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%);
+  font: 15px monospace; color: #fff; background: rgba(0, 0, 0, 0.6);
+  padding: 8px 14px; border-radius: 8px; pointer-events: none;
+  display: none; white-space: pre;
+`
+document.body.appendChild(prompt)
+
+// ── siktet: stråle från kameran genom skärmens mitt ──
+const aimRay = new THREE.Raycaster()
+const INTERACT_RANGE = 2.8
+let aimed = null
+
+function updateAim() {
+  aimRay.setFromCamera({ x: 0, y: 0 }, camera)
+  aimed = null
+  const hits = aimRay.intersectObjects(interactables, true)
+  if (hits.length > 0 && hits[0].point.distanceTo(player.position) < INTERACT_RANGE) {
+    // strålen träffar en mesh djupt i gruppen – vandra upp till den
+    // registrerade roten via parent-kedjan
+    let obj = hits[0].object
+    while (obj && !interactables.includes(obj)) obj = obj.parent
+    aimed = obj
+  }
+  if (aimed) {
+    prompt.textContent = `[E] ${aimed.userData.label ?? 'Använd'}`
+    prompt.style.display = 'block'
+  } else {
+    prompt.style.display = 'none'
+  }
+}
+
+window.addEventListener('keydown', (event) => {
+  if ((event.key === 'e' || event.key === 'E') && aimed) {
+    aimed.userData.onInteract?.()
+  }
+})
 
 // input
 const clock = new THREE.Clock()
@@ -122,6 +174,8 @@ function animate() {
 
   camera.position.copy(cameraTarget).addScaledVector(toCamera, camDist)
   camera.lookAt(cameraTarget)
+
+  updateAim()
 
   renderer.render(scene, camera)
 }

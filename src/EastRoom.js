@@ -4,12 +4,19 @@ import { createBoard, modernFace, deStijlFace } from './Board.js'
 import { createChair } from './Chair.js'
 import { createCabinet } from './Cabinet.js'
 import { createTable } from './Table.js'
-import { createWaterCooler, createRadio, createVendingMachine } from './Appliance.js'
+import { createWaterCooler, 
+  createRadio, 
+  createVendingMachine, 
+  createCoffeeMaker,
+  createWallClock,
+  createLightSwitch
+ } from './Appliance.js'
 import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
 import { createGlassWall } from './GlassWall.js'
+import { createRug } from './Rug.js'
 
 // Östra rummet. Origo i rummets mitt; placeras med set(14, 0, 0) i main.js.
-export function createEastRoom() {
+export function createEastRoom(audioListener) {
   const room = new THREE.Group()
 
   // planta i nordöstra hörnet
@@ -19,8 +26,17 @@ export function createEastRoom() {
 
   // modern målning på bortre väggen (−z), vänd in i rummet (+z)
   const modernPainting = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  modernPainting.position.set(0, 1.2, -7.85)
+  modernPainting.position.set(2, 1.2, -7.85)
   room.add(modernPainting)
+
+  // litet bord med kaffebryggare till vänster om tavlan, norra väggen
+  const table1 = createTable({ width: 1.2, depth: 0.6, height: 0.9 })
+  table1.position.set(-2, 0, -7.5)
+  room.add(table1)
+
+  const coffeeMaker = createCoffeeMaker({width: 0.5})
+  coffeeMaker.position.set(table1.position.x, 0.91, table1.position.z)
+  room.add(coffeeMaker)
 
   // modern målning på östra väggen, mellan stolarna, vänd in mot rummet (−x)
   const modernPainting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
@@ -131,6 +147,18 @@ export function createEastRoom() {
   deStijlPainting.rotation.z = Math.PI / 7  // vänd mot rummet
   room.add(deStijlPainting)
 
+  // klocka ovanför dörren, på västra väggen
+  const wallClock = createWallClock({radius: 0.37})
+  wallClock.position.set(-5.8, 2.5, 0)
+  wallClock.rotation.y = Math.PI / 2
+  room.add(wallClock)
+
+  // strömbrytare på västra väggen, vid dörren
+  const lightSwitch = createLightSwitch()
+  lightSwitch.position.set(-5.9, 1.3, 1)
+  lightSwitch.rotation.y = Math.PI / 2
+  room.add(lightSwitch)
+
   // vattenkylare vid västra väggen vänd mot rummets mitt
   const waterCooler = createWaterCooler({ height: 1.5 })
   waterCooler.position.set(-4.5, 0, -6.5)
@@ -149,6 +177,73 @@ export function createEastRoom() {
   drinkMachine.position.set(-5.5, 0, -1.5)
   drinkMachine.rotation.y = Math.PI / 2
   room.add(drinkMachine)
+
+  // ── mattor ──
+  // stor matta under radiobordet med stolarna
+  const rug1 = createRug({ width: 3.8, depth: 3.6, style: 'border' })
+  rug1.position.set(2, 0.008, -4)
+  room.add(rug1)
+
+  // avlång matta från automaterna till köket
+  const rug2 = createRug({ width: 1.6, depth: 6.9, style: 'stripes' })
+  rug2.position.set(-1.3, 0.008, -0.9)
+  rug2.rotation.z = Math.PI / 4
+  room.add(rug2)
+
+  // matta under bordet vid västra väggen
+  const rug3 = createRug({ width: 2.6, depth: 3.0, style: 'blocks' })
+  rug3.position.set(-4, 0.008, 4)
+  room.add(rug3)
+
+ // ── radions interaktion: cykla Av → Jazz → Klassiskt → Hiss → Av ──
+  const stations = [
+    { name: 'Av', file: null },
+    { name: 'Jazz FM', file: '/audio/jazz.mp3' },
+    { name: 'Klassiskt', file: '/audio/classic.mp3' },
+    { name: 'Hisskanalen', file: '/audio/hissmusik.mp3' },
+  ]
+
+const speaker = new THREE.Audio(audioListener)
+  radio.add(speaker) // harmlöst – Audio bryr sig inte om var den sitter
+  radio.add(speaker)          // ljudet UTGÅR från radion i rummet
+
+  const audioLoader = new THREE.AudioLoader()
+  const buffers = {} // cache: fil → avkodat ljud, laddas först vid behov
+
+  function playStation(file) {
+    if (speaker.isPlaying) speaker.stop()
+    if (!file) return
+    const start = (buffer) => {
+      speaker.setBuffer(buffer)
+      speaker.setLoop(true)
+      speaker.setVolume(0.6)
+      speaker.play()
+    }
+    if (buffers[file]) start(buffers[file])
+    else audioLoader.load(file, (buffer) => { buffers[file] = buffer; start(buffer) })
+  }
+
+  const { needle, tuningKnob, dialX, stationOffsets } = radio.userData
+  radio.userData.station = 0
+
+  radio.userData.label = 'Radio – Av'
+  radio.userData.onInteract = () => {
+    const s = (radio.userData.station + 1) % stations.length
+    radio.userData.station = s
+
+    playStation(stations[s].file)
+
+    // visaren: station 0 (Av) parkerar längst till vänster,
+    // stationerna 1–3 använder de tre förberedda offsetlägena
+    const offset = s === 0 ? -0.4 * 0.34 : stationOffsets[s - 1]
+    needle.position.x = dialX + offset
+
+    tuningKnob.rotation.z -= Math.PI / 3 // ratten vrids ett snäpp per tryck
+
+    radio.userData.label = `Radio – ${stations[s].name}`
+  }
+
+  room.userData.interactables = [radio]
 
   return room
 }
