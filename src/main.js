@@ -77,8 +77,8 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(13, 0, -1)
-player.rotation.y = 25.43
+player.position.set(6.35, 0, -11)
+player.rotation.y = 50
 scene.add(player)
 
 // ── debug-HUD: spelarens position ──
@@ -125,9 +125,14 @@ function renderStationMenu(obj) {
 // ── siktet: stråle från kameran genom skärmens mitt ──
 const aimRay = new THREE.Raycaster()
 const INTERACT_RANGE = 2.8
+const NEAR_RANGE = 1.3 // närhetsfallback: "stå intill"-avstånd
+const objWorldPos = new THREE.Vector3() // återanvänds varje frame
+const playerForward = new THREE.Vector3()
+const toObj = new THREE.Vector3()
 let aimed = null
 
 function updateAim() {
+  // 1) precisionssiktet: strålen genom skärmens mitt (som förut)
   aimRay.setFromCamera({ x: 0, y: 0 }, camera)
   aimed = null
   const hits = aimRay.intersectObjects(interactables, true)
@@ -137,7 +142,28 @@ function updateAim() {
     while (obj && !interactables.includes(obj)) obj = obj.parent
     aimed = obj
   }
-if (aimed) {
+
+  // 2) närhetsfallback: missar strålen, ta närmaste objektet framför spelaren
+  if (!aimed) {
+    playerForward.set(0, 0, -1).applyQuaternion(player.quaternion)
+    playerForward.y = 0
+    playerForward.normalize()
+
+    let best = NEAR_RANGE
+    for (const obj of interactables) {
+      obj.getWorldPosition(objWorldPos)
+      toObj.subVectors(objWorldPos, player.position)
+      toObj.y = 0                     // jämför i golvplanet
+      const dist = toObj.length()
+      if (dist > best) continue       // för långt bort (eller sämre än tidigare fynd)
+      toObj.normalize()
+      if (toObj.dot(playerForward) < 0.5) continue // mer än ~60° åt sidan
+      best = dist                     // nytt närmaste – ribban sänks
+      aimed = obj
+    }
+  }
+
+  if (aimed) {
     prompt.textContent = aimed.userData.hint
       ?? `${aimed.userData.label ?? 'Objekt'} – tryck I för att använda`
     prompt.style.display = 'block'
@@ -145,6 +171,7 @@ if (aimed) {
     prompt.style.display = 'none'
   }
 }
+
 
 // ── fokusläget: kameran glider in mot objektet, menyn tar över input ──
 let focusMode = null   // objektet i fokus, eller null

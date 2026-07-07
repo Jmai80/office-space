@@ -47,6 +47,11 @@ export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } =
   lamp.add(light)
   lamp.add(light.target)           // målet måste också ligga i scenen
 
+  // userData-kontraktet: exponera det rummet behöver kunna styra.
+  // light = själva ljuskällan, bulb = den glödande sfären (så att
+  // "glödtråden" kan slockna visuellt när ljuset släcks).
+  lamp.userData = { light, bulb }
+
   return lamp
 }
 
@@ -94,5 +99,11 @@ export function createWallLamp({ color = 0x2b2b30, intensity = 5 } = {}) {
   light.target = target
 
   lamp.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
+
+  // userData-kontraktet: exponera det rummet behöver kunna styra.
+  // light = själva ljuskällan, bulb = den glödande sfären (så att
+  // "glödtråden" kan slockna visuellt när ljuset släcks).
+  lamp.userData = { light, bulb }
+
   return lamp
 }

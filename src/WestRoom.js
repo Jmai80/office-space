@@ -14,6 +14,7 @@ import {
 } from './WhiteGoods.js'
 import { createBookshelf } from './BookShelf.js'
 import { createBasicPainting } from './Board.js'
+import { createLightSwitch } from './Appliance.js'
 
 // Västra rummet. Origo i rummets mitt; placeras med set(-14, 0, 0) i main.js.
 // Norra halvan: arbetsplats. HELA södra delen (z 4.4–7.9): badrum bakom
@@ -39,9 +40,30 @@ export function createWestRoom() {
   deskLamp.position.set(-0.5, 0.75, -4)
   room.add(deskLamp)
 
+  //golvlampa vid ingången
   const floorLamp = createLamp()
   floorLamp.position.set(5.5, 0, -1)
   room.add(floorLamp)
+
+  // strömbrytare vid ingången
+  const lightSwitch = createLightSwitch()
+  lightSwitch.position.set(5.87, 1.2, 0.75)
+  lightSwitch.rotation.y = -Math.PI / 2
+  room.add(lightSwitch)
+
+  // ── koppla brytaren till golvlampan ──
+  // Blueprinten vet inget om lampor; rummet, som skapade båda, drar tråden.
+  const LAMP_INTENSITY = floorLamp.userData.light.intensity // spara "på"-styrkan
+
+  lightSwitch.userData.label = 'Släck lampan' // startläge: på
+  lightSwitch.userData.onInteract = () => {
+    const on = !lightSwitch.userData.on
+    lightSwitch.userData.on = on
+    lightSwitch.userData.hinge.rotation.x = on ? 0.12 : -0.12
+    floorLamp.userData.light.intensity = on ? LAMP_INTENSITY : 0
+    floorLamp.userData.bulb.material.emissiveIntensity = on ? 1 : 0
+    lightSwitch.userData.label = on ? 'Släck lampan' : 'Tänd lampan'
+  }
 
   // bokhylla mot södra väggen (väggens mitt = x 0, z 0)
   const bookcase = createBookshelf({height: 2.0, width: 1.8, depth: 0.3})
@@ -143,7 +165,7 @@ export function createWestRoom() {
 
   // solida delar som spelare och kamera ska krocka med
   room.userData.colliders = [bathWall, bathDoor]
-  room.userData.interactables = [bathDoor]
+  room.userData.interactables = [bathDoor, lightSwitch]
 
   return room
 }

@@ -11,6 +11,7 @@ import { createWaterCooler,
   createWallClock,
   createLightSwitch
  } from './Appliance.js'
+ 
 import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
 import { createGlassWall } from './GlassWall.js'
 import { createRug } from './Rug.js'
@@ -205,7 +206,6 @@ export function createEastRoom(audioListener) {
 
 const speaker = new THREE.Audio(audioListener)
   radio.add(speaker) // harmlöst – Audio bryr sig inte om var den sitter
-  radio.add(speaker)          // ljudet UTGÅR från radion i rummet
 
   const audioLoader = new THREE.AudioLoader()
   const buffers = {} // cache: fil → avkodat ljud, laddas först vid behov
