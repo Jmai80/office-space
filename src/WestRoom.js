@@ -142,7 +142,8 @@ export function createWestRoom() {
   room.add(showerShelf)
 
   // solida delar som spelare och kamera ska krocka med
-  room.userData.colliders = [bathWall]
+  room.userData.colliders = [bathWall, bathDoor]
+  room.userData.interactables = [bathDoor]
 
   return room
 }

@@ -65,8 +65,30 @@ export function createDoor({
     }
   }
 
-  hinge.rotation.y = ajar // på glänt tills interaktion finns
-  door.userData = { hinge, ajar } // framtida öppna/stäng: hinge.rotation.y
+// ── dörrens tillstånd och rörelse ──
+  const OPEN_ANGLE = -1.9 // nästan rakt upp mot väggen (negativ = inåt, som ajar)
+  let targetAngle = ajar  // börjar på glänt
+  hinge.rotation.y = ajar
+
+  door.userData = {
+    hinge,
+    isOpen: ajar !== 0,
+    label: 'Dörr',
+    onInteract: () => {
+      door.userData.isOpen = !door.userData.isOpen
+      targetAngle = door.userData.isOpen ? OPEN_ANGLE : 0
+      door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
+    },
+  }
+  door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
+
+  // animation: exponentiell dämpning mot målet (kamerazoomens formel)
+  leaf.onBeforeRender = () => {
+    const diff = targetAngle - hinge.rotation.y
+    if (Math.abs(diff) > 0.0005) {
+      hinge.rotation.y += diff * 0.1
+    }
+  }
 
   door.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
   return door

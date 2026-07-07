@@ -225,22 +225,23 @@ const speaker = new THREE.Audio(audioListener)
 
   const { needle, tuningKnob, dialX, stationOffsets } = radio.userData
   radio.userData.station = 0
+  radio.userData.stationNames = stations.map((s) => s.name)
+  radio.userData.label = 'Radio'
 
-  radio.userData.label = 'Radio – Av'
-  radio.userData.onInteract = () => {
-    const s = (radio.userData.station + 1) % stations.length
+  // sätter station s: ljud + visare + ratt (anropas av menyn i main.js)
+  radio.userData.setStation = (s) => {
     radio.userData.station = s
-
     playStation(stations[s].file)
-
-    // visaren: station 0 (Av) parkerar längst till vänster,
-    // stationerna 1–3 använder de tre förberedda offsetlägena
     const offset = s === 0 ? -0.4 * 0.34 : stationOffsets[s - 1]
     needle.position.x = dialX + offset
+    tuningKnob.rotation.z -= Math.PI / 3
+  }
 
-    tuningKnob.rotation.z -= Math.PI / 3 // ratten vrids ett snäpp per tryck
-
-    radio.userData.label = `Radio – ${stations[s].name}`
+  // närbildsläget, uttryckt i radions LOKALA koordinater:
+  // kameran 1 m framför och strax över, blicken på urtavlan
+  radio.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 0.5, 1.0),
+    targetLocal: new THREE.Vector3(0, 0.18, 0),
   }
 
   room.userData.interactables = [radio]

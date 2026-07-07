@@ -101,6 +101,27 @@ prompt.style.cssText = `
 `
 document.body.appendChild(prompt)
 
+// ── stationsmenyn: syns bara i fokusläget ──
+const stationMenu = document.createElement('div')
+stationMenu.style.cssText = `
+  position: fixed; bottom: 16%; left: 50%; transform: translateX(-50%);
+  font: 20px/1.7 monospace; color: #ddd; background: rgba(10, 10, 14, 0.75);
+  padding: 14px 26px; border-radius: 10px; pointer-events: none;
+  display: none; text-align: left; min-width: 220px;
+`
+document.body.appendChild(stationMenu)
+
+function renderStationMenu(obj) {
+  const names = obj.userData.stationNames
+  const cur = obj.userData.station
+  stationMenu.innerHTML =
+    `<div style="color:#888; font-size:14px; letter-spacing:2px;">RADIO — ▲▼ byt, I stäng</div>` +
+    names.map((n, i) =>
+      `<div style="${i === cur ? 'color:#ffd75e;' : 'color:#999;'}">` +
+      `${i === cur ? '▶ ' : '&nbsp;&nbsp;'}${n}</div>`
+    ).join('')
+}
+
 // ── siktet: stråle från kameran genom skärmens mitt ──
 const aimRay = new THREE.Raycaster()
 const INTERACT_RANGE = 2.8
@@ -111,29 +132,76 @@ function updateAim() {
   aimed = null
   const hits = aimRay.intersectObjects(interactables, true)
   if (hits.length > 0 && hits[0].point.distanceTo(player.position) < INTERACT_RANGE) {
-    // strålen träffar en mesh djupt i gruppen – vandra upp till den
-    // registrerade roten via parent-kedjan
+    // strålen träffar en mesh djupt i gruppen – vandra upp till roten
     let obj = hits[0].object
     while (obj && !interactables.includes(obj)) obj = obj.parent
     aimed = obj
   }
-  if (aimed) {
-    prompt.textContent = `[E] ${aimed.userData.label ?? 'Använd'}`
+if (aimed) {
+    prompt.textContent = aimed.userData.hint
+      ?? `${aimed.userData.label ?? 'Objekt'} – tryck I för att använda`
     prompt.style.display = 'block'
   } else {
     prompt.style.display = 'none'
   }
 }
 
+// ── fokusläget: kameran glider in mot objektet, menyn tar över input ──
+let focusMode = null   // objektet i fokus, eller null
+let focusBlend = 0     // 0 = spring-arm, 1 = närbild, glider däremellan
+const focusCamPos = new THREE.Vector3()
+const focusTargetPos = new THREE.Vector3()
+
+function enterFocus(obj) {
+  focusMode = obj
+  obj.updateWorldMatrix(true, false) // säkra färsk världsmatris
+  focusCamPos.copy(obj.userData.focus.cameraLocal)
+  obj.localToWorld(focusCamPos)
+  focusTargetPos.copy(obj.userData.focus.targetLocal)
+  obj.localToWorld(focusTargetPos)
+  renderStationMenu(obj)
+  stationMenu.style.display = 'block'
+  prompt.style.display = 'none'
+}
+
+function exitFocus() {
+  focusMode = null
+  stationMenu.style.display = 'none'
+}
+
+function stepStation(obj, dir) {
+  const n = obj.userData.stationNames.length
+  const next = (obj.userData.station + dir + n) % n
+  obj.userData.setStation(next)
+  renderStationMenu(obj)
+}
+
 window.addEventListener('keydown', (event) => {
-  if ((event.key === 'e' || event.key === 'E') && aimed) {
-    aimed.userData.onInteract?.()
+  if (focusMode) {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+      event.preventDefault()
+      stepStation(focusMode, -1)
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      stepStation(focusMode, 1)
+    } else if (event.key === 'i' || event.key === 'I' || event.key === 'Escape') {
+      exitFocus()
+    }
+    return
+  }
+if ((event.key === 'i' || event.key === 'I') && aimed) {
+    if (aimed.userData.focus) {
+      enterFocus(aimed)        // fokusobjekt: zoom + meny (radion)
+    } else {
+      aimed.userData.onInteract?.()  // direktobjekt: utför på stället (dörren)
+    }
   }
 })
 
 // input
 const clock = new THREE.Clock()
 const keys = {}
+const noKeys = {} // skickas till spelaren i fokusläget – fryser rörelsen
 window.addEventListener('keydown', (event) => { keys[event.key] = true })
 window.addEventListener('keyup', (event) => { keys[event.key] = false })
 
@@ -142,6 +210,8 @@ const cameraOffset = new THREE.Vector3(0, 1.9, 2.8) // bakom + ovanför
 const cameraRay = new THREE.Raycaster()
 const desiredCameraPos = new THREE.Vector3()
 const cameraTarget = new THREE.Vector3()
+const finalCamPos = new THREE.Vector3()
+const finalLookAt = new THREE.Vector3()
 
 // renderloop
 function animate() {
@@ -149,12 +219,13 @@ function animate() {
 
   const delta = clock.getDelta()
 
-  player.update(delta, keys, colliders)
+  player.update(delta, focusMode ? noKeys : keys, colliders)
 
   hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
                 + `z: ${player.position.z.toFixed(2)}\n`
                 + `rot: ${player.rotation.y.toFixed(2)}`
 
+  // spring-armens önskeläge (som förut)
   desiredCameraPos.copy(cameraOffset)
   player.localToWorld(desiredCameraPos)
 
@@ -172,10 +243,18 @@ function animate() {
   }
   camDist = Math.max(camDist, 0.3)
 
-  camera.position.copy(cameraTarget).addScaledVector(toCamera, camDist)
-  camera.lookAt(cameraTarget)
+  // blenda mellan spring-arm och närbild med en enda parameter
+  const targetBlend = focusMode ? 1 : 0
+  focusBlend += (targetBlend - focusBlend) * (1 - Math.exp(-6 * delta))
 
-  updateAim()
+  finalCamPos.copy(cameraTarget).addScaledVector(toCamera, camDist)
+  finalCamPos.lerp(focusCamPos, focusBlend)
+  finalLookAt.copy(cameraTarget).lerp(focusTargetPos, focusBlend)
+
+  camera.position.copy(finalCamPos)
+  camera.lookAt(finalLookAt)
+
+  if (!focusMode) updateAim()
 
   renderer.render(scene, camera)
 }
