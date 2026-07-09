@@ -338,3 +338,91 @@ export function createBasicPainting({
 } = {}) {
   return createBoard({ width, height, frameColor, faceMaterial: basicPaintingFace({ motif }) })
 }
+
+// ─────────────────────────────────────────────────────────────
+// Anslagstavla: korkyta med slumpade lappar (post-its, ett foto,
+// nålar). Slumpas per anrop – varje tavla blir unik.
+// ─────────────────────────────────────────────────────────────
+export function bulletinFace() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 384
+  const ctx = canvas.getContext('2d')
+  const rand = (a, b) => a + Math.random() * (b - a)
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+
+  // kork: varm grundton + tusentals småprickar (floorMaterial-tekniken)
+  ctx.fillStyle = '#b98d5f'
+  ctx.fillRect(0, 0, 512, 384)
+  for (let i = 0; i < 2600; i++) {
+    const shade = Math.random() < 0.5 ? '#8a6540' : '#cfa877'
+    ctx.fillStyle = shade
+    ctx.globalAlpha = rand(0.15, 0.4)
+    ctx.fillRect(rand(0, 512), rand(0, 384), rand(1, 3), rand(1, 3))
+  }
+  ctx.globalAlpha = 1
+
+  // en lapp: papper + textstreck + nål, allt i eget koordinatsystem
+  const paperColors = ['#f6e97a', '#f2b8c6', '#bcd9f0', '#f5f2e8', '#c9ecc4']
+  const drawNote = (x, y, w, h) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rand(-0.12, 0.12)) // lappar hänger aldrig rakt
+    // diskret slagskugga gör att lappen "lyfter" från korken
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'
+    ctx.fillRect(-w / 2 + 3, -h / 2 + 4, w, h)
+    ctx.fillStyle = pick(paperColors)
+    ctx.fillRect(-w / 2, -h / 2, w, h)
+    // klottrade textrader (whiteboardFace-tekniken)
+    ctx.strokeStyle = '#44403a'
+    ctx.lineWidth = 1.5
+    const rows = 2 + Math.floor(rand(0, 3))
+    for (let r = 0; r < rows; r++) {
+      const ry = -h / 2 + 14 + r * 11
+      ctx.beginPath()
+      ctx.moveTo(-w / 2 + 7, ry)
+      ctx.lineTo(-w / 2 + 7 + rand(w * 0.4, w * 0.75), ry + rand(-1.5, 1.5))
+      ctx.stroke()
+    }
+    // nålen: färgad knopp med ljusglimt
+    ctx.fillStyle = pick(['#c0392b', '#2b6cb0', '#2e7d32', '#b8860b'])
+    ctx.beginPath(); ctx.arc(0, -h / 2 + 5, 4.5, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'
+    ctx.beginPath(); ctx.arc(-1.4, -h / 2 + 3.6, 1.5, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
+
+  // ett "foto" – gråblå ram med himmel/mark-antydan
+  const drawPhoto = (x, y) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rand(-0.1, 0.1))
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'
+    ctx.fillRect(-37, -27, 78, 58)
+    ctx.fillStyle = '#f0ede4'
+    ctx.fillRect(-40, -30, 78, 58)
+    ctx.fillStyle = '#9fc4dd'
+    ctx.fillRect(-34, -24, 66, 30)
+    ctx.fillStyle = '#7f9472'
+    ctx.fillRect(-34, 6, 66, 16)
+    ctx.fillStyle = '#c0392b'
+    ctx.beginPath(); ctx.arc(-1, -26, 4.5, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
+
+  // 5–7 lappar + ett foto, i två luftiga rader (kluster, inte rutnät)
+  const count = 5 + Math.floor(rand(0, 3))
+  for (let i = 0; i < count; i++) {
+    drawNote(rand(70, 442), rand(70, 314), rand(58, 86), rand(52, 80))
+  }
+  drawPhoto(rand(120, 392), rand(100, 284))
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })
+}
+
+// Bekvämlighetsfabrik: färdig inramad anslagstavla i ett anrop.
+export function createBulletinBoard({ width = 1.2, height = 0.9, frameColor = 0x8a6a42 } = {}) {
+  return createBoard({ width, height, frameColor, faceMaterial: bulletinFace() })
+}

@@ -3,11 +3,14 @@ import * as THREE from 'three'
 // Glasvägg/partition. Byggs längs sin lokala X-axel, centrerad i
 // origo, golvet vid y=0. Rotera vid placering om den ska löpa annan väg.
 // doorWidth: 0 ger en HEL vägg utan dörr.
+// Dörren är INTERAKTIV (Door.js-mönstret): rummet registrerar
+// wall.userData.door som interactable.
 export function createGlassWall({
   width      = 4,
   height     = 3,
   doorWidth  = 1.4,
   frameColor = 0x2b2b2b,
+  ajar       = -0.5, // startvinkel; 0 = stängd
 } = {}) {
   const wall = new THREE.Group()
 
@@ -65,7 +68,7 @@ export function createGlassWall({
   }
 
   if (doorWidth > 0) {
-    // dörrposter, glas på var sida, transom och dörrblad – som förut
+    // dörrposter, glas på var sida, transom och dörrblad
     addPost(-halfD); addPost(halfD)
     fillSection(-halfW, -halfD)
     fillSection(halfD, halfW)
@@ -89,7 +92,32 @@ export function createGlassWall({
     handle.position.set(leafW - 0.08, doorH / 2, 0.04)
     hinge.add(handle)
 
-    hinge.rotation.y = -0.5
+    // ── interaktion: Door.js-mönstret rakt av ──
+    // Kontraktet sitter på HINGEN, inte väggen: rummet registrerar
+    // wall.userData.door → prompt bara när man siktar på själva dörren.
+    const OPEN_ANGLE = -1.9
+    let targetAngle = ajar
+    hinge.rotation.y = ajar
+
+    hinge.userData = {
+      isOpen: ajar !== 0,
+      onInteract: () => {
+        hinge.userData.isOpen = !hinge.userData.isOpen
+        targetAngle = hinge.userData.isOpen ? OPEN_ANGLE : 0
+        hinge.userData.label = hinge.userData.isOpen ? 'Stäng glasdörren' : 'Öppna glasdörren'
+      },
+    }
+    hinge.userData.label = hinge.userData.isOpen ? 'Stäng glasdörren' : 'Öppna glasdörren'
+
+    // dämpad rörelse mot målet (samma formel som Door.js/kamerazoomen)
+    leaf.onBeforeRender = () => {
+      const diff = targetAngle - hinge.rotation.y
+      if (Math.abs(diff) > 0.0005) {
+        hinge.rotation.y += diff * 0.1
+      }
+    }
+
+    wall.userData.door = hinge
   } else {
     // ingen dörr: fyll hela spannet med glasrutor
     fillSection(-halfW, halfW)

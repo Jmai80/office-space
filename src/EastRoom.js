@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { createPlant, createFlower } from './Plant.js'
-import { createBoard, modernFace, deStijlFace } from './Board.js'
+import { createBoard, 
+  modernFace, 
+  deStijlFace,
+  createBulletinBoard } from './Board.js'
 import { createChair } from './Chair.js'
 import { createCabinet } from './Cabinet.js'
 import { createTable } from './Table.js'
@@ -9,12 +12,15 @@ import { createWaterCooler,
   createVendingMachine, 
   createCoffeeMaker,
   createWallClock,
-  createLightSwitch
+  createLightSwitch,
+  createScreen
  } from './Appliance.js'
- 
+
 import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
 import { createGlassWall } from './GlassWall.js'
 import { createRug } from './Rug.js'
+import { createFloorStain } from './Spretigheter.js'
+import { createMug } from './DrinkingVessel.js'
 
 // Östra rummet. Origo i rummets mitt; placeras med set(14, 0, 0) i main.js.
 export function createEastRoom(audioListener) {
@@ -39,6 +45,35 @@ export function createEastRoom(audioListener) {
   coffeeMaker.position.set(table1.position.x, 0.91, table1.position.z)
   room.add(coffeeMaker)
 
+  // tomma kaffemuggar bredvid kaffebryggaren
+  const mug1 = createMug({ fillLevel: 0 })
+  mug1.position.set(table1.position.x - 0.4, 0.91, table1.position.z)
+  room.add(mug1)
+
+  const mug2 = createMug({ fillLevel: 0 })
+  mug2.position.set(table1.position.x - 0.4, 0.91, table1.position.z - 0.2)
+  room.add(mug2)
+
+  const mug3 = createMug({ fillLevel: 0 })
+  mug3.position.set(table1.position.x - 0.4, 0.99, table1.position.z - 0.2)
+  mug3.rotation.z = 0.45
+  room.add(mug3)
+
+  // kaffefläckar vid maskinen
+  const coffeStain = createFloorStain({ width: 0.4, depth: 0.3, color: 0x3b2a1c })
+  coffeStain.position.set(table1.position.x + 0.2, 0.01, table1.position.z + 1)
+  room.add(coffeStain)
+
+  const coffeStain2 = createFloorStain({ width: 0.7, depth: 0.2, color: 0x3b2a1c })
+  coffeStain2.position.set(table1.position.x - 0.2, 0.01, table1.position.z + 0.8)
+  room.add(coffeStain2)
+
+  // anslagstavla på västra väggen, söder om strömbrytaren
+  const bulletinBoard = createBulletinBoard()
+  bulletinBoard.position.set(-5.85, 1.5, 2.8)
+  bulletinBoard.rotation.y = Math.PI / 2 // vänd in i rummet (+x)
+  room.add(bulletinBoard)
+
   // modern målning på östra väggen, mellan stolarna, vänd in mot rummet (−x)
   const modernPainting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
   modernPainting2.position.set(5.88, 1.2, 0)
@@ -61,6 +96,12 @@ export function createEastRoom(audioListener) {
   cabinet.position.set(0, 0, 7.5)
   cabinet.rotation.y = Math.PI
   room.add(cabinet)
+
+  // på byrån i East (byråns ovansida = 1.4):
+  const tv = createScreen({ width: 0.9, mount: 'stand' })
+  tv.position.set(0, 1.4, 7.5)
+  tv.rotation.y = Math.PI
+  room.add(tv)
 
   // ── inglasad kökshörna i sydöst ──
   // kakel golv-till-tak på BÅDA väggarna, från glaset ända in i hörnet
@@ -244,7 +285,8 @@ const speaker = new THREE.Audio(audioListener)
     targetLocal: new THREE.Vector3(0, 0.18, 0),
   }
 
-  room.userData.interactables = [radio]
+  room.userData.interactables = [radio, kitchenGlassFront.userData.door]
+  room.userData.obstacles = [kitchenGlassFront, kitchenGlassSide]
 
   return room
 }

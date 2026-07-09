@@ -8,6 +8,7 @@ import { createSouthRoom } from './SouthRoom.js'
 import { createEastRoom } from './EastRoom.js'
 import { createWestRoom } from './WestRoom.js'
 import { createCenterRoom } from './CenterRoom.js'
+import { createCorridor } from './Corridor.js'
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x1e1e24)
@@ -47,6 +48,7 @@ const rooms = [
   [createEastRoom(audioListener), 14, 0],
   [createWestRoom(),  -14,   0],
   [createCenterRoom(),  0,   0],
+  [createCorridor(),    0,   0],
 ]
 
 for (const [room, x, z] of rooms) {
@@ -54,12 +56,16 @@ for (const [room, x, z] of rooms) {
   scene.add(room)
 }
 
-// allt som spelaren och kameran kan krocka med:
-// floorplanen + det varje rum själv deklarerar som solitt
+// TÄTA ytor (väggar, dörrar): stoppar både spelare och kamera.
+// HINDER (glas, senare möbler): stoppar bara spelaren – kameran ska
+// inte klämmas mot ytor man ser rakt igenom.
 const colliders = [floorplan]
+const obstacles = []
 for (const [room] of rooms) {
   if (room.userData.colliders) colliders.push(...room.userData.colliders)
+  if (room.userData.obstacles) obstacles.push(...room.userData.obstacles)
 }
+const playerColliders = [...colliders, ...obstacles]
 
 // allt som spelaren kan interagera med
 const interactables = []
@@ -77,7 +83,7 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(6.35, 0, -11)
+player.position.set(-17, 0, -12)
 player.rotation.y = 50
 scene.add(player)
 
@@ -245,8 +251,7 @@ function animate() {
   requestAnimationFrame(animate)
 
   const delta = clock.getDelta()
-
-  player.update(delta, focusMode ? noKeys : keys, colliders)
+player.update(delta, focusMode ? noKeys : keys, playerColliders)
 
   hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
                 + `z: ${player.position.z.toFixed(2)}\n`
@@ -262,7 +267,7 @@ function animate() {
   const desiredDist = toCamera.length()
   toCamera.normalize()
   cameraRay.set(cameraTarget, toCamera)
-  const camHits = cameraRay.intersectObjects(colliders, true)
+  const camHits = cameraRay.intersectObjects(playerColliders, true)
 
   let camDist = desiredDist
   if (camHits.length > 0 && camHits[0].distance < desiredDist) {

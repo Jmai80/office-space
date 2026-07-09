@@ -6,15 +6,19 @@ import { createLamp } from './Lamp.js'
 import { createPlant } from './Plant.js'
 import { createBoard, deStijlFace, modernFace, whiteboardFace } from './Board.js'
 import { createGlassWall } from './GlassWall.js'
-import { createPrinter, createServerRack,createWallClock, createKeypad } from './Appliance.js'
+import { createPrinter, createServerRack, createWallClock, createKeypad, createWaterCooler } from './Appliance.js'
 import { createBookshelf } from './Bookshelf.js'
 import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
 import { createRug } from './Rug.js'
-import { createWaterCooler } from './Appliance.js'
+import { createTable } from './Table.js'
+import { createWallScribble, createFloorStain } from './Spretigheter.js'
+import { createMug } from './DrinkingVessel.js'
+import { createScreen } from './Appliance.js'
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
+// HUD-koordinater = lokala koordinater med z − 14.
 export function createNorthRoom() {
   const room = new THREE.Group()
 
@@ -41,10 +45,20 @@ export function createNorthRoom() {
   glassWall2.rotation.y = -Math.PI/2
   room.add(glassWall2)
 
-  // två rader med två skrivbord medlaptop i varje, vända mot norra väggen
+  // två rader med två skrivbord med laptop i varje, vända mot norra väggen
   const desk3 = createDesk( {monitor: false} )
   desk3.position.set(9.5, 0, 0)
   room.add(desk3)
+
+  const mug1 = createMug()
+  mug1.position.set(9.8, 0.77, 0.22) // på desk3, bredvid laptopen
+  mug1.rotation.y = 0.7              // örat åt det håll någon ställde den
+  room.add(mug1)
+
+  const mug2 = createMug({ fillLevel: 0.25, color: 0xc0392b }) // nästan urdrucken, röd
+  mug2.position.set(12.15, 0.77, -3.3)
+  mug2.rotation.y = -1.9
+  room.add(mug2)
 
   const laptop = createLaptop()
   laptop.position.set(9.5, 0.77, 0)
@@ -74,15 +88,15 @@ export function createNorthRoom() {
   laptop3.position.set(12.5, 0.77, -3)
   room.add(laptop3)
 
-  // stolar vid varje skrivbord
+  // stolar vid varje skrivbord – varje rad rör SIN egen stol
   const officeChair1 = createOfficeChair()
   officeChair1.position.set(9.5, 0, 1)
-  officeChair1.rotation.y = Math.PI/ -2.06
+  officeChair1.rotation.y = Math.PI / -2.06
   room.add(officeChair1)
 
   const officeChair2 = createOfficeChair()
   officeChair2.position.set(12.5, 0, 1)
-  officeChair1.rotation.y = Math.PI/ 1.56
+  officeChair2.rotation.y = Math.PI / 1.56
   room.add(officeChair2)
 
   const officeChair3 = createOfficeChair()
@@ -92,7 +106,7 @@ export function createNorthRoom() {
 
   const officeChair4 = createOfficeChair()
   officeChair4.position.set(12.5, 0, -2)
-  officeChair1.rotation.y = Math.PI/ 1.6
+  officeChair4.rotation.y = Math.PI / 1.6
   room.add(officeChair4)
 
   // whiteboard på norra väggen framför skrivborden
@@ -100,10 +114,9 @@ export function createNorthRoom() {
   whiteboard.position.set(10.88, 1.5, -5.88) // strax framför väggen, i ögonhöjd
   room.add(whiteboard)
 
-  // stor målning på östra väggen i norra rummet vänd mot 
-  //  rummet, in i  rummet (−x)
+  // stor målning på östra väggen, vänd in i rummet (−x)
   const rightIntoRoomPainting = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  rightIntoRoomPainting.position.set(5.88, 1.2, 0) // strax framför väggen, i ögonhöjd
+  rightIntoRoomPainting.position.set(19.88, 1.75, -.5)
   rightIntoRoomPainting.rotation.y = -Math.PI / 2
   room.add(rightIntoRoomPainting)
 
@@ -113,21 +126,19 @@ export function createNorthRoom() {
   rug.rotation.z = -Math.PI/1.5
   room.add(rug)
 
-  // litet bord med water cooler längst in i hörnet 
-  // där jag skapar en egen grupp
+  // ── vattenkylarstation i sydösthörnet: eget litet bord + kylare ──
+  // createTable har riktiga parametrar (createDesk ignorerar dem tyst!)
   const waterCoolerStation = new THREE.Group()
 
-  // Skapa möblerna (behåll lokala positioner relativt till gruppen)
-  const coolerTable = createDesk({ width: 0.6, depth: 0.6, height: 0.8, color: 0x5b4636 })
-  coolerTable.position.set(0, 0, 0) // Centrerad i gruppen
+  const coolerTable = createTable({ width: 0.6, depth: 0.6, height: 0.8, color: 0x5b4636 })
+  coolerTable.position.set(0, 0, 0)
 
   const waterCooler = createWaterCooler()
-  waterCooler.position.set(0, 0.8, 0) // Samma X och Z, men ovanpå bordet (Y = 0.8)
+  waterCooler.position.set(0, 0.81, 0) // skivans ovansida (höjd 0.8 + skiva)
 
   waterCoolerStation.add(coolerTable)
   waterCoolerStation.add(waterCooler)
 
-  // Positionera hela gruppen i rummet
   waterCoolerStation.position.set(19, 0, 5)
   waterCoolerStation.rotation.y = Math.PI/-1.39
   room.add(waterCoolerStation)
@@ -155,8 +166,16 @@ export function createNorthRoom() {
   painting3.rotation.y = Math.PI
   room.add(painting3)
 
-  // planta i sydvästra hörnet
-  const plant2 = createPlant({height: 2})
+// övervakningsmonitor högt i teknikrummets NV-hörn, snett utblickande.
+  // Vinklingen gör att plattans ena kant sjunker någon cm in i väggen –
+  // det döljs av hörnet och är så riktiga hörnmontage ser ut.
+  const cctv = createScreen({ width: 1.45, mount: 'arm', feed: 'cctv' })
+  cctv.position.set(-18.9, 2.3, -5.8)
+  cctv.rotation.y = 0.5 // vriden ut från norra väggen, in mot teknikrummet
+  room.add(cctv)
+
+  // planta i sydvästra hörnet (createPlant tar inga parametrar ännu)
+  const plant2 = createPlant()
   plant2.position.set(-18, 0, 4)
   room.add(plant2)
 
@@ -195,6 +214,54 @@ export function createNorthRoom() {
   const wallClock = createWallClock( { radius: .7 } )
   wallClock.position.set(-13, 2, -5.7)
   room.add(wallClock)
+
+  // ── spretigheter ──
+  // Golvfläckar: sätt bara x och z (y-lyft + vridning kommer från blueprinten).
+  // kind: 'coffee' låser den mörka varianten som alltid syns.
+
+  // kaffespill framför vattenkylarstationen — HUD (17.7, −9.8)
+  const stainCooler = createFloorStain({ size: 0.6, kind: 'coffee' })
+  stainCooler.position.x = 17.7
+  stainCooler.position.z = 4.2
+  room.add(stainCooler)
+
+  // fläck i gången mellan skrivborden — HUD (10.9, −12.6)
+  const stainDesks = createFloorStain({ size: 0.45, kind: 'coffee' })
+  stainDesks.position.x = 10.9
+  stainDesks.position.z = 1.4
+  room.add(stainDesks)
+
+  // fläck vid skrivarbordet i teknikrummet — HUD (−14.3, −18.2)
+  const stainPrinter = createFloorStain({ size: 0.5, kind: 'coffee' })
+  stainPrinter.position.x = -14.3
+  stainPrinter.position.z = -4.2
+  room.add(stainPrinter)
+
+  // äldre fläck vid skåpen, slumpad sort — HUD (2.6, −9.6)
+  const stainCabinet = createFloorStain({ size: 0.5 })
+  stainCabinet.position.x = 2.6
+  stainCabinet.position.z = 4.4
+  room.add(stainCabinet)
+
+  // klotter, norra väggen mellan spegel och whiteboard — HUD (7.2, −19.86)
+  const scribbleNorth = createWallScribble({ width: 0.7, height: 0.55 })
+  scribbleNorth.position.set(7.2, 1.25, -5.86) // väggen vänd mot +z → ingen rotation
+  room.add(scribbleNorth)
+
+  // klotter, södra väggen vid matthörnan — HUD (14.2, −8.14)
+  const scribbleSouth = createWallScribble({ width: 0.6, height: 0.5 })
+  scribbleSouth.position.set(14.2, 1.1, 5.86)
+  scribbleSouth.rotation.y = Math.PI // vänd in i rummet (−z)
+  room.add(scribbleSouth)
+
+  // klotter i teknikrummet, västra väggen, fritt från tavla och planta — HUD (−19.86, −9.2)
+  const scribbleTech = createWallScribble({ width: 0.55, height: 0.45 })
+  scribbleTech.position.set(-19.86, 1.2, 4.8)
+  scribbleTech.rotation.y = Math.PI / 2 // vänd mot +x
+  room.add(scribbleTech)
+
+  room.userData.obstacles = [glassWall, glassWall2]
+  room.userData.interactables = [glassWall.userData.door]
 
   return room
 }

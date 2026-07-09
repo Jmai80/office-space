@@ -962,3 +962,244 @@ export function createKeypad({ color = 0x3a3a40 } = {}) {
   pad.userData = { redMat, greenMat, display } // larm av/på = byt intensitet
   return shadowify(pad)
 }
+
+// ─────────────────────────────────────────────────────────────
+// Skärm/TV/monitor. mount väljer upphängning:
+//   'stand' – fot, BÄNKOBJEKT (ställs ovanpå möbler, origo i botten)
+//   'wall'  – platt VÄGGOBJEKT (origo i baksidan, växer ut i +z)
+//   'arm'   – ledad arm, VÄGGOBJEKT (övervakningsmonitor-stil)
+// video: '/video/klipp.mp4' ger rörlig bild (VideoTexture);
+// utan video visas en testbild (canvas) – skärmen är aldrig död.
+// ─────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// Skärm/TV/monitor. mount väljer upphängning:
+//   'stand' – fot, BÄNKOBJEKT (ställs ovanpå möbler, origo i botten)
+//   'wall'  – platt VÄGGOBJEKT (origo i baksidan, växer ut i +z)
+//   'arm'   – ledad arm, VÄGGOBJEKT (övervakningsmonitor-stil)
+// video: '/video/klipp.mp4' ger rörlig bild (VideoTexture).
+// feed (utan video): 'bars' = testbild, 'cctv' = övervakningsbild
+// med REALTIDSKLOCKA och blinkande REC (väggklockans teknik, i textur).
+// ─────────────────────────────────────────────────────────────
+export function createScreen({
+  width = 0.55,
+  mount = 'stand',
+  video = null,
+  feed = 'bars',
+  color = 0x1c1c1e,
+} = {}) {
+  const screen = new THREE.Group()
+  const h = width * 9 / 16 // 16:9
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const armMat = new THREE.MeshStandardMaterial({
+    color: 0x8f939a, metalness: 0.5, roughness: 0.35, // LJUS metall – ska synas mot väggen
+  })
+
+  // ── bildytan ──
+  let faceMap
+  let videoEl = null
+  let updateFeed = null // sätts av cctv-läget
+
+  if (video) {
+    videoEl = document.createElement('video')
+    videoEl.src = video
+    videoEl.muted = true       // KRAV: webbläsare autospelar bara tyst video
+    videoEl.loop = true
+    videoEl.playsInline = true
+    videoEl.play()
+    faceMap = new THREE.VideoTexture(videoEl)
+  } else if (feed === 'cctv') {
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 144
+    const ctx = canvas.getContext('2d')
+    const tex = new THREE.CanvasTexture(canvas)
+
+    let lastSec = -1
+    const draw = () => {
+      // gråskale-korridor: golv, flyktlinjer, en dörr långt bort
+      ctx.fillStyle = '#252a30'
+      ctx.fillRect(0, 0, 256, 96)
+      ctx.fillStyle = '#3a4048'
+      ctx.beginPath()
+      ctx.moveTo(0, 144); ctx.lineTo(96, 82); ctx.lineTo(160, 82); ctx.lineTo(256, 144)
+      ctx.closePath(); ctx.fill()
+      ctx.strokeStyle = '#4c545e'
+      for (const x of [30, 226]) {
+        ctx.beginPath(); ctx.moveTo(x, 144)
+        ctx.lineTo(x < 128 ? 106 : 150, 84); ctx.stroke()
+      }
+      ctx.fillStyle = '#1a1e23'
+      ctx.fillRect(112, 46, 32, 38) // dörren i fonden
+      // lite sensorbrus
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'
+      for (let i = 0; i < 40; i++) {
+        ctx.fillRect(Math.random() * 256, Math.random() * 144, 1, 1)
+      }
+      // overlay: kamera-ID, REALTID, REC-prick som blinkar sekundvis
+      const t = new Date()
+      ctx.font = 'bold 11px monospace'
+      ctx.textAlign = 'left'
+      ctx.fillStyle = '#cfd4da'
+      ctx.fillText('CAM 03  KORRIDOR N', 8, 16)
+      ctx.fillText(t.toLocaleTimeString('sv-SE'), 8, 136)
+      if (t.getSeconds() % 2 === 0) {
+        ctx.fillStyle = '#e74c3c'
+        ctx.beginPath(); ctx.arc(236, 12, 5, 0, Math.PI * 2); ctx.fill()
+        ctx.fillText('REC', 204, 16)
+      }
+      tex.needsUpdate = true // ladda upp den nya bilden till GPU:n
+    }
+    draw()
+
+    // väggklockans realtidsteknik, fast på en TEXTUR: rita om vid nytt sekundslag
+    updateFeed = () => {
+      const sec = new Date().getSeconds()
+      if (sec !== lastSec) { lastSec = sec; draw() }
+    }
+    faceMap = tex
+  } else {
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 144
+    const ctx = canvas.getContext('2d')
+    const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000',
+                  '#c000c0', '#c00000', '#0000c0']
+    const bw = 256 / bars.length
+    bars.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(i * bw, 0, bw + 1, 100) })
+    ctx.fillStyle = '#111'
+    ctx.fillRect(0, 100, 256, 44)
+    ctx.font = 'bold 13px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ddd'
+    ctx.fillText('LUMIO • INGEN SIGNAL', 128, 126)
+    faceMap = new THREE.CanvasTexture(canvas)
+  }
+  faceMap.colorSpace = THREE.SRGBColorSpace
+
+  // ── panelen: ram + bildyta + standby-LED ──
+  const panel = new THREE.Group()
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(width, h, 0.035), bodyMat)
+  panel.add(bezel)
+
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(width * 0.94, h * 0.9),
+    new THREE.MeshStandardMaterial({
+      map: faceMap, roughness: 0.2,
+      emissive: 0xffffff, emissiveIntensity: 0.85, emissiveMap: faceMap,
+    })
+  )
+  face.position.z = 0.019
+  if (updateFeed) face.onBeforeRender = updateFeed // klockan tickar bara när skärmen syns
+  panel.add(face)
+
+  const led = new THREE.Mesh(
+    new THREE.SphereGeometry(0.005, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2ecc71, emissive: 0x2ecc71, emissiveIntensity: 1.3 })
+  )
+  led.position.set(width * 0.42, -h / 2 + 0.015, 0.019)
+  panel.add(led)
+
+  // ── upphängningen ──
+  if (mount === 'stand') {
+    const footH = 0.02
+    const neckH = 0.06
+    const foot = new THREE.Mesh(
+      new THREE.CylinderGeometry(width * 0.16, width * 0.2, footH, 16), bodyMat)
+    foot.position.y = footH / 2
+    screen.add(foot)
+    const neck = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, neckH + 0.02, 0.025), bodyMat)
+    neck.position.y = footH + neckH / 2
+    screen.add(neck)
+    panel.position.y = footH + neckH + h / 2
+  } else if (mount === 'wall') {
+    panel.position.z = 0.02
+  } else { // 'arm' – rejäl tvåledad arm som SYNS
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.025), armMat)
+    plate.position.z = 0.012
+    screen.add(plate)
+    for (const dy of [-0.06, 0.06]) { // två skruvskallar på plattan
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.008, 8), bodyMat)
+      bolt.rotation.x = Math.PI / 2
+      bolt.position.set(0, dy, 0.028)
+      screen.add(bolt)
+    }
+    const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 12), armMat)
+    seg1.rotation.x = Math.PI / 2
+    seg1.position.z = 0.14
+    screen.add(seg1)
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 12), bodyMat) // MÖRK led = kontrast
+    elbow.position.z = 0.27
+    screen.add(elbow)
+    const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.18, 12), armMat)
+    seg2.rotation.x = Math.PI / 2 + 0.45 // viker tydligt nedåt
+    seg2.position.set(0, -0.045, 0.35)
+    screen.add(seg2)
+    panel.position.set(0, -0.1, 0.44)
+    panel.rotation.x = 0.3 // tittar ner mot betraktaren, CCTV-stil
+  }
+  screen.add(panel)
+
+  screen.userData = { video: videoEl, face }
+  return shadowify(screen)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Övervakningskamera – VÄGGOBJEKT: origo i baksidans mitt, växer
+// ut i +z. Huset hänger på en pivot (tilt-param = blick nedåt).
+// Röd diod blinkar långsamt (printerns onBeforeRender-teknik).
+// ─────────────────────────────────────────────────────────────
+export function createSurveillanceCamera({ color = 0xe8e9eb, tilt = 0.5 } = {}) {
+  const cam = new THREE.Group()
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.6 })
+
+  // väggplatta + kort arm
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.02), bodyMat)
+  plate.position.z = 0.01
+  cam.add(plate)
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.1, 10), bodyMat)
+  arm.rotation.x = Math.PI / 2
+  arm.position.z = 0.07
+  cam.add(arm)
+
+  // pivot: allt som "tittar" hänger här – tilt vinklar blicken nedåt
+  const pivot = new THREE.Group()
+  pivot.position.z = 0.12
+  pivot.rotation.x = tilt
+  cam.add(pivot)
+
+  // avlångt hus med solskärm över nosen
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.2), bodyMat)
+  body.position.z = 0.08
+  pivot.add(body)
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.1), bodyMat)
+  hood.position.set(0, 0.042, 0.14)
+  pivot.add(hood)
+
+  // lins: mörk ring + blank glasyta längst fram
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.03, 14), darkMat)
+  ring.rotation.x = Math.PI / 2
+  ring.position.z = 0.19
+  pivot.add(ring)
+  const lens = new THREE.Mesh(
+    new THREE.CircleGeometry(0.02, 14),
+    new THREE.MeshStandardMaterial({ color: 0x0a1420, roughness: 0.05, metalness: 0.4 })
+  )
+  lens.position.z = 0.206
+  pivot.add(lens)
+
+  // REC-diod ovanpå huset, blinkar sekundlångsamt
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: 0xe74c3c, emissive: 0xe74c3c, emissiveIntensity: 1.4 })
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 8), ledMat)
+  led.position.set(0, 0.042, 0.02)
+  pivot.add(led)
+
+  body.onBeforeRender = () => {
+    const t = performance.now() / 1000
+    ledMat.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.6 : 0.1
+  }
+
+  return shadowify(cam)
+}

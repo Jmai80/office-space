@@ -8,6 +8,7 @@ import { createDesk } from './Desk.js'
 import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
 import { createBoard, whiteboardFace, deStijlFace } from './Board.js'
+import { createScreen } from './Appliance.js'
 
 // Södra rummet. Origo i rummets mitt; placeras med set(0, 0, 14) i main.js.
 export function createSouthRoom() {
@@ -95,10 +96,18 @@ export function createSouthRoom() {
   whiteboard.rotation.y = Math.PI / 2      // ytan vänd in mot rummet (+x)
   room.add(whiteboard)
 
+  // platt-TV i mötesrummet i South (västra väggen, ovanför whiteboarden vore trångt – ta norra):
+  const meetingTv = createScreen({ width: 1.4, mount: 'wall' })
+  meetingTv.position.set(-13, 1.7, -5.86)
+  room.add(meetingTv)
+
   // ── de Stijl-målning, till höger om ingången (norra väggen) ──
   const painting = createBoard({ width: 1, height: 1, faceMaterial: deStijlFace() })
   painting.position.set(-2.5, 1.6, -5.86) // norra väggens insida, i ögonhöjd
   room.add(painting)                        // ytan vänd mot +z, in i rummet
+
+  room.userData.interactables = [glassWall.userData.door]
+  room.userData.obstacles = [glassWall]
 
   return room
 }
