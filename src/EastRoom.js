@@ -285,6 +285,24 @@ const speaker = new THREE.Audio(audioListener)
     targetLocal: new THREE.Vector3(0, 0.18, 0),
   }
 
+  // fokuskontraktet: radion äger sin egen meny och sina egna tangenter
+  const stepStation = (dir) => {
+    const n = stations.length
+    radio.userData.setStation((radio.userData.station + dir + n) % n)
+  }
+  radio.userData.menuHtml = () => {
+    const cur = radio.userData.station
+    return `<div style="color:#888; font-size:14px; letter-spacing:2px;">RADIO — ▲▼ byt, I stäng</div>` +
+      stations.map((s, i) =>
+        `<div style="${i === cur ? 'color:#ffd75e;' : 'color:#999;'}">` +
+        `${i === cur ? '▶ ' : '&nbsp;&nbsp;'}${s.name}</div>`).join('')
+  }
+  radio.userData.onFocusKey = (event) => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { stepStation(-1); return true }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { stepStation(1); return true }
+    return false
+  }
+
   room.userData.interactables = [radio, kitchenGlassFront.userData.door]
   room.userData.obstacles = [kitchenGlassFront, kitchenGlassSide]
 

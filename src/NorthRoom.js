@@ -180,7 +180,7 @@ export function createNorthRoom() {
   room.add(plant2)
 
   // glasvägg som skärmar av västra delen
-  const glassWall = createGlassWall({ width: 11.5, height: 3, doorWidth: 1.4 })
+  const glassWall = createGlassWall({ width: 11.5, height: 3, doorWidth: 1.4, ajar: 0 })
   glassWall.position.set(-7, 0, 0)
   glassWall.rotation.y = Math.PI/2
   room.add(glassWall)
@@ -190,6 +190,70 @@ export function createNorthRoom() {
   keypad.position.set(-7, 1.2, -0.9)
   keypad.rotation.y = Math.PI/2
   room.add(keypad)
+
+  // ── kodpanelen: dörr med villkor ──
+  // Låset bor i RUMMET: dörrens onInteract lindas in i en vakt.
+  // GlassWall.js vet fortfarande ingenting om koder.
+  const techDoor = glassWall.userData.door
+  const doorInteract = techDoor.userData.onInteract
+  techDoor.userData.locked = true
+  techDoor.userData.label = 'Låst – ange kod på panelen'
+  techDoor.userData.onInteract = () => {
+    if (techDoor.userData.locked) return // rycker i handtaget: inget händer
+    doorInteract()
+  }
+
+  const CODE = '1984' // övervakningskontorets självklara val
+  let entered = ''
+  let padState = 'locked' // 'locked' | 'wrong' | 'open'
+
+  keypad.userData.label = 'Kodpanel'
+  keypad.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 0, 0.55), // en halvmeter ut från panelen
+    targetLocal: new THREE.Vector3(0, 0, 0),
+  }
+  keypad.userData.menuHtml = () => {
+    const slots = [...Array(CODE.length)].map((_, i) => entered[i] ?? '_').join(' ')
+    const status =
+      padState === 'open'
+        ? '<div style="color:#2ecc71;">● UPPLÅST – dörren kan öppnas</div>'
+        : padState === 'wrong'
+          ? '<div style="color:#e74c3c;">● FEL KOD – försök igen</div>'
+          : '<div style="color:#e74c3c;">● LÅST</div>'
+    return `<div style="color:#888; font-size:14px; letter-spacing:2px;">KODPANEL — siffror, ⌫ sudda, I stäng</div>` +
+      `<div style="letter-spacing:6px; font-size:26px;">${slots}</div>` + status
+  }
+  keypad.userData.onFocusKey = (event) => {
+    if (padState === 'open') return false // upplåst: panelen är klar med sitt
+
+    if (event.key === 'Backspace' && entered.length > 0) {
+      entered = entered.slice(0, -1)
+      padState = 'locked'
+      return true
+    }
+
+    if (/^[0-9]$/.test(event.key)) {
+      if (padState === 'wrong') padState = 'locked' // ny inmatning = ny chans
+      entered += event.key
+      if (entered.length === CODE.length) {
+        if (entered === CODE) {
+          padState = 'open'
+          techDoor.userData.locked = false
+          techDoor.userData.label = 'Öppna glasdörren'
+          keypad.userData.greenMat.emissiveIntensity = 1.6 // grönt: öppet
+          keypad.userData.redMat.emissiveIntensity = 0.08
+        } else {
+          padState = 'wrong'
+          entered = ''
+          const red = keypad.userData.redMat
+          red.emissiveIntensity = 2.6 // ilsken blink...
+          setTimeout(() => { red.emissiveIntensity = 1.4 }, 500) // ...tillbaka till vaktläge
+        }
+      }
+      return true
+    }
+    return false
+  }
 
   // en skrivare på ett skrivbord på västra sidan av glasväggen
   const desk2 = createDesk({monitor: false})
@@ -261,7 +325,7 @@ export function createNorthRoom() {
   room.add(scribbleTech)
 
   room.userData.obstacles = [glassWall, glassWall2]
-  room.userData.interactables = [glassWall.userData.door]
+  room.userData.interactables = [glassWall.userData.door,keypad]
 
   return room
 }

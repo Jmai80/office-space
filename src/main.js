@@ -83,7 +83,7 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(-17, 0, -12)
+player.position.set(12, 0, 12)
 player.rotation.y = 50
 scene.add(player)
 
@@ -107,25 +107,20 @@ prompt.style.cssText = `
 `
 document.body.appendChild(prompt)
 
-// ── stationsmenyn: syns bara i fokusläget ──
-const stationMenu = document.createElement('div')
-stationMenu.style.cssText = `
+// ── fokusmenyn: generisk ruta – varje fokusobjekt ritar sitt eget innehåll ──
+const focusMenu = document.createElement('div')
+focusMenu.style.cssText = `
   position: fixed; bottom: 16%; left: 50%; transform: translateX(-50%);
   font: 20px/1.7 monospace; color: #ddd; background: rgba(10, 10, 14, 0.75);
   padding: 14px 26px; border-radius: 10px; pointer-events: none;
   display: none; text-align: left; min-width: 220px;
 `
-document.body.appendChild(stationMenu)
+document.body.appendChild(focusMenu)
 
-function renderStationMenu(obj) {
-  const names = obj.userData.stationNames
-  const cur = obj.userData.station
-  stationMenu.innerHTML =
-    `<div style="color:#888; font-size:14px; letter-spacing:2px;">RADIO — ▲▼ byt, I stäng</div>` +
-    names.map((n, i) =>
-      `<div style="${i === cur ? 'color:#ffd75e;' : 'color:#999;'}">` +
-      `${i === cur ? '▶ ' : '&nbsp;&nbsp;'}${n}</div>`
-    ).join('')
+function renderFocusMenu() {
+  if (focusMode && focusMode.userData.menuHtml) {
+    focusMenu.innerHTML = focusMode.userData.menuHtml()
+  }
 }
 
 // ── siktet: stråle från kameran genom skärmens mitt ──
@@ -192,44 +187,39 @@ function enterFocus(obj) {
   obj.localToWorld(focusCamPos)
   focusTargetPos.copy(obj.userData.focus.targetLocal)
   obj.localToWorld(focusTargetPos)
-  renderStationMenu(obj)
-  stationMenu.style.display = 'block'
+  renderFocusMenu()
+  focusMenu.style.display = 'block'
   prompt.style.display = 'none'
 }
 
 function exitFocus() {
   focusMode = null
-  stationMenu.style.display = 'none'
-}
-
-function stepStation(obj, dir) {
-  const n = obj.userData.stationNames.length
-  const next = (obj.userData.station + dir + n) % n
-  obj.userData.setStation(next)
-  renderStationMenu(obj)
+  focusMenu.style.display = 'none'
 }
 
 window.addEventListener('keydown', (event) => {
   if (focusMode) {
-    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-      event.preventDefault()
-      stepStation(focusMode, -1)
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-      event.preventDefault()
-      stepStation(focusMode, 1)
-    } else if (event.key === 'i' || event.key === 'I' || event.key === 'Escape') {
+    if (event.key === 'i' || event.key === 'I' || event.key === 'Escape') {
       exitFocus()
+      return
+    }
+    // objektet får tangenten; konsumerades den ritas menyn om
+    const handled = focusMode.userData.onFocusKey?.(event)
+    if (handled) {
+      event.preventDefault()
+      renderFocusMenu()
     }
     return
   }
-if ((event.key === 'i' || event.key === 'I') && aimed) {
+  if ((event.key === 'i' || event.key === 'I') && aimed) {
     if (aimed.userData.focus) {
-      enterFocus(aimed)        // fokusobjekt: zoom + meny (radion)
+      enterFocus(aimed)              // fokusobjekt: zoom + meny
     } else {
-      aimed.userData.onInteract?.()  // direktobjekt: utför på stället (dörren)
+      aimed.userData.onInteract?.()  // direktobjekt: utför på stället
     }
   }
 })
+
 
 // input
 const clock = new THREE.Clock()

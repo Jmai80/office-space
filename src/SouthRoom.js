@@ -7,7 +7,7 @@ import { createTable } from './Table.js'
 import { createDesk } from './Desk.js'
 import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
-import { createBoard, whiteboardFace, deStijlFace } from './Board.js'
+import { createBoard, whiteboardFace, deStijlFace, createBulletinBoard } from './Board.js'
 import { createScreen } from './Appliance.js'
 
 // Södra rummet. Origo i rummets mitt; placeras med set(0, 0, 14) i main.js.
@@ -100,6 +100,11 @@ export function createSouthRoom() {
   const meetingTv = createScreen({ width: 1.4, mount: 'wall' })
   meetingTv.position.set(-13, 1.7, -5.86)
   room.add(meetingTv)
+
+  // anslagstavla på norra väggens östra del, nära hörnet
+  const bulletinBoard = createBulletinBoard()
+  bulletinBoard.position.set(12, 1.5, -5.86)
+  room.add(bulletinBoard)
 
   // ── de Stijl-målning, till höger om ingången (norra väggen) ──
   const painting = createBoard({ width: 1, height: 1, faceMaterial: deStijlFace() })
