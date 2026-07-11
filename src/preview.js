@@ -1,7 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { createMug } from './DrinkingVessel.js'
+import { createKeyboard, createMouse } from './Peripherals.js'
 
 // minimal scen – bara för att titta på en sak i taget
 const scene = new THREE.Scene()
@@ -28,8 +28,12 @@ scene.add(new THREE.GridHelper(6, 12))   // 6 m brett, 12 rutor → 0,5 m per ru
 scene.add(new THREE.AxesHelper(0.5))     // röd = x, grön = y, blå = z
 
 // själva objektet vi vill granska
-const mug = createMug()
-scene.add(mug)
+const keyboard = createKeyboard()
+scene.add(keyboard)
+const mouse = createMouse()
+mouse.position.set(0.32, 0, 0.02)
+mouse.rotation.y = -0.3 // musen ligger alltid lite snett i verkligheten
+scene.add(mouse)
 
 // muskontroll: dra för att rotera, scrolla för att zooma
 const controls = new OrbitControls(camera, renderer.domElement)

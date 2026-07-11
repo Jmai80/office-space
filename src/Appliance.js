@@ -770,9 +770,12 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   carafe.renderOrder = 1
   maker.add(carafe)
 
-  const coffee = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.064 * s, 0.069 * s, 0.07 * s, 16), coffeeMat)
-  coffee.position.set(0, 0.058 * s + 0.035 * s, depth * 0.14)
+ // kaffet: origo i BOTTEN (geometry.translate), så scale.y växer uppåt
+  // som stigande kaffe – centrum-origo hade lyft botten vid skalning
+  const coffeeGeo = new THREE.CylinderGeometry(0.064 * s, 0.069 * s, 0.07 * s, 16)
+  coffeeGeo.translate(0, 0.035 * s, 0) // halva höjden upp → origo vid botten
+  const coffee = new THREE.Mesh(coffeeGeo, coffeeMat)
+  coffee.position.set(0, 0.058 * s, depth * 0.14) // position = kannans BOTTEN nu
   maker.add(coffee)
 
   const lid = new THREE.Mesh(
@@ -808,7 +811,7 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   led.position.set(width * 0.32, height - 0.045 * s, -depth * 0.1 + depth * 0.375 + 0.004)
   maker.add(led)
 
-  maker.userData = { hotplate, led } // för framtida brygg-interaktion
+  maker.userData = { hotplate, led, coffee } // för framtida brygg-interaktion
   return shadowify(maker)
 }
 
@@ -1202,4 +1205,52 @@ export function createSurveillanceCamera({ color = 0xe8e9eb, tilt = 0.5 } = {}) 
   }
 
   return shadowify(cam)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Generell engångsljudshjälpare: returnerar en play-funktion.
+// Buffer-vakt + omstart vid snabbtryck, som vattenkylaren.
+// ─────────────────────────────────────────────────────────────
+export function createOneShotSound(object, listener, url, volume = 0.7) {
+  const sound = new THREE.Audio(listener)
+  sound.setLoop(false)
+  sound.setVolume(volume)
+  object.add(sound)
+  const loader = new THREE.AudioLoader()
+  let buffer = null
+  return () => {
+    if (sound.isPlaying) sound.stop()
+    if (buffer) { sound.setBuffer(buffer); sound.play() }
+    else loader.load(url, (b) => { buffer = b; sound.setBuffer(b); sound.play() })
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Delad hjälpare: kopplar ett engångsljud till valfritt objekt.
+// Skiljer sig från radions loop-mönster på en punkt: setLoop(false)
+// – och restart istället för stapling om man hinner trycka igen.
+// ─────────────────────────────────────────────────────────────
+export function addWaterCoolerSound(cooler, listener) {
+  const sound = new THREE.Audio(listener)
+  sound.setLoop(false)
+  sound.setVolume(0.6)
+  cooler.add(sound) // harmlöst – Audio bryr sig inte om var den sitter
+
+  const loader = new THREE.AudioLoader()
+  let buffer = null // buffer-vakt: ladda filen bara första gången
+
+  cooler.userData.label = 'Drick vatten'
+  cooler.userData.onInteract = () => {
+    if (sound.isPlaying) sound.stop() // snabbtryck: börja om, inte lägg ovanpå
+    if (buffer) {
+      sound.setBuffer(buffer)
+      sound.play()
+    } else {
+      loader.load('/audio/drink.mp3', (loaded) => {
+        buffer = loaded
+        sound.setBuffer(buffer)
+        sound.play()
+      })
+    }
+  }
 }

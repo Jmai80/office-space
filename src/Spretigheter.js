@@ -99,8 +99,8 @@ export function createWallScribble({ width = 0.6, height = 0.5 } = {}) {
 }
 
 // ── golvfläck: kaffe-ring eller urblekt vattenfläck ──
-export function createFloorStain({ size = 0.5 } = {}) {
-  const isCoffee = Math.random() < 0.6
+export function createFloorStain({ size = 0.5, kind } = {}) {
+  const isCoffee = kind ? kind === 'coffee' : Math.random() < 0.6 // utelämnad kind = slump
   const material = decalMaterial(256, 256, (ctx, w) => {
     const cx = w / 2, cy = w / 2
 
@@ -131,4 +131,60 @@ export function createFloorStain({ size = 0.5 } = {}) {
   })
 
   return floorDecal(size, size, material)
+}
+
+// ── muggring: kaffekoppens avtryck på en bordsskiva ──
+// GOLVDEKAL-typ men läggs på MÖBLER: sätt position.y = skivans ovansida
+// + ~0.004 efteråt (floorDecals inbyggda 0.006 gäller bart golv).
+export function createMugRing({ size = 0.12 } = {}) {
+  const material = decalMaterial(128, 128, (ctx, w) => {
+    const cx = w / 2, cy = w / 2, r = w * 0.3
+    ctx.lineCap = 'round'
+
+    // huvudringen: darrig cirkel, ibland med en LUCKA (koppen lyftes snett)
+    ctx.strokeStyle = '#4a2f18'
+    ctx.globalAlpha = rand(0.3, 0.45)
+    ctx.lineWidth = rand(4, 7)
+    const gap = Math.random() < 0.4 ? rand(0.5, 1.2) : 0
+    const start = rand(0, Math.PI * 2)
+    ctx.beginPath()
+    for (let a = start + gap; a <= start + Math.PI * 2; a += Math.PI / 14) {
+      const rr = r * rand(0.95, 1.05)
+      const px = cx + Math.cos(a) * rr
+      const py = cy + Math.sin(a) * rr
+      a === start + gap ? ctx.moveTo(px, py) : ctx.lineTo(px, py)
+    }
+    ctx.stroke()
+
+    // ibland en andra, blekare ring förskjuten – koppen ställdes ner två gånger
+    if (Math.random() < 0.5) {
+      ctx.globalAlpha = rand(0.12, 0.2)
+      ctx.beginPath()
+      ctx.arc(cx + rand(-14, 14), cy + rand(-14, 14), r * rand(0.9, 1.0), 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  })
+  return floorDecal(size, size, material)
+}
+
+// ── tejprester: fyra gulnade hörnbitar där en affisch har suttit ──
+// Berättarprincipen som negativ: det som SAKNAS berättar. VÄGGOBJEKT.
+export function createTapeResidue({ width = 0.45, height = 0.6 } = {}) {
+  const material = decalMaterial(180, 240, (ctx, w, h) => {
+    const corners = [[26, 26], [w - 26, 26], [26, h - 26], [w - 26, h - 26]]
+    for (const [x, y] of corners) {
+      if (Math.random() < 0.2) continue // någon bit är helt bortriven
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(Math.PI / 4 + rand(-0.25, 0.25)) // tejp sätts diagonalt över hörn
+      ctx.fillStyle = '#d8cfa8' // gulnad genomskinlig kontorstejp
+      ctx.globalAlpha = rand(0.3, 0.5)
+      ctx.fillRect(-20, -6, 40, 12)
+      ctx.clearRect(rand(8, 16), -6, 6, rand(4, 9)) // riven flik i ena änden
+      ctx.restore()
+    }
+    ctx.globalAlpha = 1
+  })
+  return wallDecal(width, height, material)
 }

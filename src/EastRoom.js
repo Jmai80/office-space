@@ -13,7 +13,9 @@ import { createWaterCooler,
   createCoffeeMaker,
   createWallClock,
   createLightSwitch,
-  createScreen
+  createScreen,
+  addWaterCoolerSound,
+  createOneShotSound
  } from './Appliance.js'
 
 import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
@@ -45,6 +47,40 @@ export function createEastRoom(audioListener) {
   coffeeMaker.position.set(table1.position.x, 0.91, table1.position.z)
   room.add(coffeeMaker)
 
+  // ── bryggcykeln: tillståndsmaskin driven av klockan ──
+  // 'idle' → (I-tryck) → 'brewing' → (BREW_TIME har gått) → 'idle' + pling.
+  // Nivån är en FUNKTION av starttiden, inte en ackumulator – brygden
+  // fortsätter i världstid även när ingen tittar.
+  const { hotplate, led, coffee } = coffeeMaker.userData
+  const BREW_TIME = 14 // sekunder
+  const brew = { state: 'idle', start: 0 }
+  const playPling = createOneShotSound(coffeeMaker, audioListener, '/audio/pling.mp3')
+
+  coffeeMaker.userData.label = 'Kaffebryggare'
+  coffeeMaker.userData.onInteract = () => {
+    if (brew.state === 'brewing') return // tålamod – en brygd i taget
+    brew.state = 'brewing'
+    brew.start = performance.now() / 1000
+    coffee.scale.y = 0.06                          // kannan töms – ny brygd
+    hotplate.material.emissiveIntensity = 1.3      // plattan glöder upp
+    led.material.emissiveIntensity = 2.6           // lampan bränner: ARBETAR
+    coffeeMaker.userData.label = 'Brygger…'        // prompten berättar live
+  }
+
+  coffee.onBeforeRender = () => {
+    if (brew.state !== 'brewing') return
+    const elapsed = performance.now() / 1000 - brew.start
+    const progress = Math.min(elapsed / BREW_TIME, 1)
+    coffee.scale.y = 0.06 + 0.94 * progress // botten-origo: växer uppåt
+    if (progress >= 1) {
+      brew.state = 'idle'
+      hotplate.material.emissiveIntensity = 0.35 // tillbaka till varmhållning
+      led.material.emissiveIntensity = 1.4
+      coffeeMaker.userData.label = 'Kaffebryggare'
+      playPling()
+    }
+  }
+
   // tomma kaffemuggar bredvid kaffebryggaren
   const mug1 = createMug({ fillLevel: 0 })
   mug1.position.set(table1.position.x - 0.4, 0.91, table1.position.z)
@@ -60,11 +96,11 @@ export function createEastRoom(audioListener) {
   room.add(mug3)
 
   // kaffefläckar vid maskinen
-  const coffeStain = createFloorStain({ width: 0.4, depth: 0.3, color: 0x3b2a1c })
+  const coffeStain = createFloorStain({ size: 0.4, kind: 'coffee' })
   coffeStain.position.set(table1.position.x + 0.2, 0.01, table1.position.z + 1)
   room.add(coffeStain)
 
-  const coffeStain2 = createFloorStain({ width: 0.7, depth: 0.2, color: 0x3b2a1c })
+  const coffeStain2 = createFloorStain({ size: 0.7, kind: 'coffee' })
   coffeStain2.position.set(table1.position.x - 0.2, 0.01, table1.position.z + 0.8)
   room.add(coffeStain2)
 
@@ -102,6 +138,141 @@ export function createEastRoom(audioListener) {
   tv.position.set(0, 1.4, 7.5)
   tv.rotation.y = Math.PI
   room.add(tv)
+
+  // ── TV:n: kanalbyte (steg 1 – hårdkodad växling med I) ──
+  const tvFace = tv.userData.face
+
+  // ── Lumio Nytt: animerat ankare + rullande börsticker ──
+  // CCTV-tekniken (canvas + needsUpdate i onBeforeRender), men varje frame
+  // i stället för varje sekund – munnar och tickers rör sig kontinuerligt.
+  const newsCanvas = document.createElement('canvas')
+  newsCanvas.width = 256
+  newsCanvas.height = 144
+  const nctx = newsCanvas.getContext('2d')
+  const newsTex = new THREE.CanvasTexture(newsCanvas)
+  newsTex.colorSpace = THREE.SRGBColorSpace
+
+  const tickerText = 'LUMIO +2,4 %  •  KAFFE −8,1 %  •  GLASRUTOR AB +0,7 %  •  ' +
+    'VATTENKYLARE INTL +1,2 %  •  KORRIDOR & SON −0,3 %  •  '
+  nctx.font = 'bold 10px monospace'
+  const tickerWidth = nctx.measureText(tickerText).width // mät EN gång, vid bygget
+
+  const drawNews = () => {
+    const t = performance.now() / 1000
+
+    // studiofond + ankarpult
+    nctx.fillStyle = '#10263c'; nctx.fillRect(0, 0, 256, 144)
+    nctx.fillStyle = '#0b1d2e'; nctx.fillRect(0, 96, 256, 16)
+
+    // kavaj, skjorta, slips
+    nctx.fillStyle = '#232f3b'
+    nctx.beginPath()
+    nctx.moveTo(96, 112); nctx.lineTo(104, 82)
+    nctx.lineTo(152, 82); nctx.lineTo(160, 112)
+    nctx.closePath(); nctx.fill()
+    nctx.fillStyle = '#d8d3c8'; nctx.fillRect(122, 82, 12, 14)
+    nctx.fillStyle = '#8e2f2f'; nctx.fillRect(126, 82, 4, 22)
+
+    // huvud + hår
+    nctx.fillStyle = '#d9a878'
+    nctx.beginPath(); nctx.ellipse(128, 58, 17, 20, 0, 0, Math.PI * 2); nctx.fill()
+    nctx.fillStyle = '#3a2e24'
+    nctx.beginPath(); nctx.ellipse(128, 47, 17, 11, 0, Math.PI, 0); nctx.fill()
+
+    // ögon – blinkar ett kort slag var ~4:e sekund
+    if ((t % 4.3) < 0.15) {
+      nctx.fillStyle = '#222'
+      nctx.fillRect(118, 56, 7, 1.5); nctx.fillRect(131, 56, 7, 1.5)
+    } else {
+      nctx.fillStyle = '#fff'
+      nctx.beginPath(); nctx.ellipse(122, 56, 3.2, 2.4, 0, 0, Math.PI * 2); nctx.fill()
+      nctx.beginPath(); nctx.ellipse(134, 56, 3.2, 2.4, 0, 0, Math.PI * 2); nctx.fill()
+      nctx.fillStyle = '#222'
+      nctx.beginPath(); nctx.arc(122, 56, 1.4, 0, Math.PI * 2); nctx.fill()
+      nctx.beginPath(); nctx.arc(134, 56, 1.4, 0, Math.PI * 2); nctx.fill()
+    }
+
+    // munnen: två otaktade sinusvågor = tal, inte metronom
+    const open = Math.max(0.15, Math.abs(Math.sin(t * 8.7)) * Math.abs(Math.sin(t * 2.1)))
+    nctx.fillStyle = '#6e2f2a'
+    nctx.beginPath(); nctx.ellipse(128, 70, 5, 1 + open * 4, 0, 0, Math.PI * 2); nctx.fill()
+
+    // topplist + DIREKT-prick (CCTV:ns REC-blink, återbrukad)
+    nctx.fillStyle = '#1d4d78'; nctx.fillRect(0, 0, 256, 22)
+    nctx.font = 'bold 13px monospace'
+    nctx.textAlign = 'left'
+    nctx.fillStyle = '#fff'
+    nctx.fillText('LUMIO NYTT', 8, 16)
+    if (Math.floor(t) % 2 === 0) {
+      nctx.fillStyle = '#e74c3c'
+      nctx.beginPath(); nctx.arc(196, 11, 4, 0, Math.PI * 2); nctx.fill()
+      nctx.font = 'bold 10px monospace'
+      nctx.fillText('DIREKT', 206, 15)
+    }
+
+    // tickern: texten TVÅ gånger, förskjutna en textbredd → sömlös loop
+    nctx.fillStyle = '#b52f2f'; nctx.fillRect(0, 112, 256, 20)
+    nctx.font = 'bold 10px monospace'
+    nctx.fillStyle = '#fff'
+    const x = -((t * 40) % tickerWidth) // 40 px/s
+    nctx.fillText(tickerText, x, 125)
+    nctx.fillText(tickerText, x + tickerWidth, 125)
+  }
+
+  // rita bara när nyhetskanalen faktiskt är på – annars no-op
+  tvFace.onBeforeRender = () => {
+    if (channels[channel].tex === newsTex) {
+      drawNews()
+      newsTex.needsUpdate = true
+    }
+  }
+
+
+  // kanal 0 = testbilden som REDAN sitter i materialet – återbrukad, inte ombyggd
+  const channels = [
+    { name: 'Av', tex: null },
+    { name: 'Testbild', tex: tvFace.material.map }, // återbrukad, som förut
+    { name: 'Lumio Nytt', tex: newsTex },
+  ]
+  let channel = 1 // skärmen visar redan testbilden när världen byggs
+
+  function setChannel(i) {
+    channel = (i + channels.length) % channels.length
+    const tex = channels[channel].tex
+    tvFace.material.map = tex
+    tvFace.material.emissiveMap = tex
+    if (tex) {
+      tvFace.material.color.set(0xffffff)   // texturen filtrerar vitt ljus – som designat
+      tvFace.material.emissiveIntensity = 0.85
+    } else {
+      tvFace.material.color.set(0x0a0a0c)   // "Av": släck båda lamporna,
+      tvFace.material.emissiveIntensity = 0 // annars lyser rutan VIT
+    }
+    tvFace.material.needsUpdate = true // null↔textur byter shader – nu är flaggan på riktigt
+  }
+
+  tv.userData.label = 'TV'
+  tv.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 0.3, 1.15), // en dryg meter ut, i panelhöjd
+    targetLocal: new THREE.Vector3(0, 0.3, 0),
+  }
+  tv.userData.menuHtml = () => {
+    const rows = channels.map((c, i) =>
+      `<div style="color:${i === channel ? '#2ecc71' : '#aaa'};">` +
+      `${i === channel ? '▶ ' : '&nbsp;&nbsp; '}${i}. ${c.name}</div>`
+    ).join('')
+    return `<div style="color:#888; font-size:14px; letter-spacing:2px;">` +
+      `TV — ↑/↓ byt kanal, siffra väljer, I stäng</div>` + rows
+  }
+  tv.userData.onFocusKey = (event) => {
+    if (event.key === 'ArrowUp')   { setChannel(channel - 1); return true }
+    if (event.key === 'ArrowDown') { setChannel(channel + 1); return true }
+    if (/^[0-9]$/.test(event.key) && Number(event.key) < channels.length) {
+      setChannel(Number(event.key))
+      return true
+    }
+    return false
+  }
 
   // ── inglasad kökshörna i sydöst ──
   // kakel golv-till-tak på BÅDA väggarna, från glaset ända in i hörnet
@@ -207,6 +378,8 @@ export function createEastRoom(audioListener) {
   waterCooler.rotation.y = Math.PI / 3.9
   room.add(waterCooler)
 
+  addWaterCoolerSound(waterCooler, audioListener)
+
   // vending machines vid västra väggen: snacks + dryck sida vid sida
   const vendingMachine = createVendingMachine({ width: 1.2, height: 2.2, depth: 0.6 })
   vendingMachine.position.set(-5.5, 0, -3)
@@ -303,7 +476,7 @@ const speaker = new THREE.Audio(audioListener)
     return false
   }
 
-  room.userData.interactables = [radio, kitchenGlassFront.userData.door]
+  room.userData.interactables = [radio, kitchenGlassFront.userData.door, waterCooler, tv, coffeeMaker]
   room.userData.obstacles = [kitchenGlassFront, kitchenGlassSide]
 
   return room

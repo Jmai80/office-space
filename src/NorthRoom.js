@@ -6,7 +6,7 @@ import { createLamp } from './Lamp.js'
 import { createPlant } from './Plant.js'
 import { createBoard, deStijlFace, modernFace, whiteboardFace } from './Board.js'
 import { createGlassWall } from './GlassWall.js'
-import { createPrinter, createServerRack, createWallClock, createKeypad, createWaterCooler } from './Appliance.js'
+import { createPrinter, createServerRack, createWallClock, createKeypad, createWaterCooler, addWaterCoolerSound } from './Appliance.js'
 import { createBookshelf } from './Bookshelf.js'
 import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
@@ -19,12 +19,18 @@ import { createScreen } from './Appliance.js'
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
 // HUD-koordinater = lokala koordinater med z − 14.
-export function createNorthRoom() {
+export function createNorthRoom(audioListener) {
   const room = new THREE.Group()
 
+  // skrivbord stol med dator vid tech-ingången
   const desk = createDesk()
-  desk.position.set(-4, 0, -1)
+  desk.position.set(-4, 0, 1)
   room.add(desk)
+
+  const guardChair = createOfficeChair()
+  guardChair.position.set(-4, 0, 2.3)
+  guardChair.rotation.y = Math.PI / 1.6
+  room.add(guardChair)
 
   const mirror = createMirror(4.4, 2.2)
   mirror.position.set(0, 1.25, -5.88) // platt mot bortre väggen
@@ -135,6 +141,7 @@ export function createNorthRoom() {
 
   const waterCooler = createWaterCooler()
   waterCooler.position.set(0, 0.81, 0) // skivans ovansida (höjd 0.8 + skiva)
+  addWaterCoolerSound(waterCooler, audioListener)
 
   waterCoolerStation.add(coolerTable)
   waterCoolerStation.add(waterCooler)
@@ -324,8 +331,14 @@ export function createNorthRoom() {
   scribbleTech.rotation.y = Math.PI / 2 // vänd mot +x
   room.add(scribbleTech)
 
-  room.userData.obstacles = [glassWall, glassWall2]
-  room.userData.interactables = [glassWall.userData.door,keypad]
+  room.userData.obstacles = [
+  glassWall, glassWall2,
+  // möbler: stoppar spelaren, ignoreras av kameran
+  desk, desk2, desk3, desk4, desk5, desk6,
+  cabinet, bookshelf, serverRack,
+  waterCoolerStation,
+]
+  room.userData.interactables = [glassWall.userData.door, keypad, waterCooler]
 
   return room
 }

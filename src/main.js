@@ -43,7 +43,7 @@ scene.add(floorplan)
 
 // rummen – var och en byggd kring sin egen mitt, placerad på sin plats i världen
 const rooms = [
-  [createNorthRoom(),   0, -14],
+  [createNorthRoom(audioListener),   0, -14],
   [createSouthRoom(),   0,  14],
   [createEastRoom(audioListener), 14, 0],
   [createWestRoom(),  -14,   0],
@@ -83,7 +83,7 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(12, 0, 12)
+player.position.set(0, 0, -12)
 player.rotation.y = 50
 scene.add(player)
 
@@ -257,7 +257,7 @@ player.update(delta, focusMode ? noKeys : keys, playerColliders)
   const desiredDist = toCamera.length()
   toCamera.normalize()
   cameraRay.set(cameraTarget, toCamera)
-  const camHits = cameraRay.intersectObjects(playerColliders, true)
+  const camHits = cameraRay.intersectObjects(colliders, true)
 
   let camDist = desiredDist
   if (camHits.length > 0 && camHits[0].distance < desiredDist) {

@@ -66,14 +66,21 @@ isBlocked(direction, colliders) {
   const halfWidth = 0.35
   const offsets = [-halfWidth, 0, halfWidth]
 
-  for (const offset of offsets) {
-    const origin = this.position.clone()
-    origin.y = 1.0
-    origin.addScaledVector(perp, offset)
-    this.raycaster.set(origin, direction)
-    const hits = this.raycaster.intersectObjects(colliders, true)
-    if (hits.length > 0 && hits[0].distance < this.collisionBuffer) {
-      return true
+  // tre känselhöjder: knä (0.35) för låga möbler och stolssitsar,
+  // skivband (0.75) för bords-/skrivbordsskivor (0.72–0.9),
+  // bröst (1.0) för väggar och allt högt
+  const heights = [0.35, 0.75, 1.0]
+
+  for (const height of heights) {
+    for (const offset of offsets) {
+      const origin = this.position.clone()
+      origin.y = height
+      origin.addScaledVector(perp, offset)
+      this.raycaster.set(origin, direction)
+      const hits = this.raycaster.intersectObjects(colliders, true)
+      if (hits.length > 0 && hits[0].distance < this.collisionBuffer) {
+        return true
+      }
     }
   }
   return false

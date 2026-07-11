@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { createScreen } from './Appliance.js'
+import { createKeyboard, createMouse } from './Peripherals.js'
+
 export function createDesk({ monitor = true } = {}) {
   const desk = new THREE.Group()
   const wood  = new THREE.MeshStandardMaterial({ color: 0x6b4f3a })
@@ -23,14 +26,25 @@ export function createDesk({ monitor = true } = {}) {
     }
   }
 
-  // en skärm för lite kontorskänsla
+  // ── arbetsplatsen: skärm + tangentbord + mus ──
+  // Återanvänder createScreen (radio-nivå, samma som på byrån i East)
+  // i stället för en egen grå låda. Skivans ovansida = legH + topH.
   if (monitor) {
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.04), metal)
-    screen.position.set(0, legH + topH + 0.16, 0.15)
+    const surface = legH + topH
+
+    const screen = createScreen({ width: 0.5, mount: 'stand' })
+    screen.position.set(0, surface, -0.12) // en bit in på skivan
     desk.add(screen)
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.05), metal)
-    stand.position.set(0, legH + topH + 0.04, 0.15)
-    desk.add(stand)
+    desk.userData.screen = screen // framtida av/på-interaktion (userData.video/face)
+
+    const keyboard = createKeyboard({ width: 0.4 })
+    keyboard.position.set(0, surface, 0.14) // framför skärmen, mot användaren
+    desk.add(keyboard)
+
+    const mouse = createMouse()
+    mouse.position.set(0.32, surface, 0.16) // till höger om tangentbordet
+    mouse.rotation.y = -0.35 // ingen lägger ifrån sig musen spikrakt
+    desk.add(mouse)
   }
 
   return desk
