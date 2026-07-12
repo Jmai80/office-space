@@ -41,55 +41,163 @@ export function createBoard({
 
 // Whiteboard-yta: en nästan vit canvas med några tuschklotter.
 // Returnerar ett material som du skickar in som faceMaterial ovan.
-export function whiteboardFace() {
+// Whiteboard-yta i två varianter som visar SAMMA projekt:
+// 'kanban'  – arbetsrummets sprinttavla (North)
+// 'roadmap' – mötesrummets tidsplan (South)
+// Gemensamt språk: titel, färgkod (grönt=klart, blått=pågår, rött=risk).
+export function whiteboardFace({ variant = 'kanban' } = {}) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 256
   const ctx = canvas.getContext('2d')
 
-  ctx.fillStyle = '#f6f7f5' // nästan vit yta
+  ctx.fillStyle = '#f6f7f5'
   ctx.fillRect(0, 0, 512, 256)
 
   const blue = '#2b6cb0', red = '#c0392b', green = '#2e7d32', ink = '#444'
 
-  // "rubrik" med understrykning
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 4
-  ctx.beginPath(); ctx.moveTo(30, 38); ctx.lineTo(168, 38); ctx.stroke()
-  ctx.lineWidth = 2
-  ctx.beginPath(); ctx.moveTo(30, 48); ctx.lineTo(174, 48); ctx.stroke()
-
-  // ett par klottrade "textrader" (lite slump = handskriftskänsla)
-  const scribble = (x, y, len, color) => {
+  // klottrad textrad (behållen hjälpare – ger handskriftskänsla)
+  const scribble = (x, y, len, color, lw = 2) => {
     ctx.strokeStyle = color
-    ctx.lineWidth = 2
+    ctx.lineWidth = lw
     ctx.beginPath(); ctx.moveTo(x, y)
-    for (let i = 8; i <= len; i += 8) ctx.lineTo(x + i, y + (Math.random() * 5 - 2.5))
+    for (let i = 8; i <= len; i += 8) ctx.lineTo(x + i, y + (Math.random() * 4 - 2))
     ctx.stroke()
   }
-  scribble(30, 78, 150, ink)
-  scribble(30, 98, 118, ink)
-  scribble(30, 118, 140, ink)
 
-  // två rutor med en pil emellan (flödesschema)
-  ctx.strokeStyle = blue
-  ctx.lineWidth = 3
-  ctx.strokeRect(300, 58, 70, 44)
-  ctx.strokeRect(300, 150, 70, 44)
-  ctx.beginPath(); ctx.moveTo(335, 102); ctx.lineTo(335, 150); ctx.stroke()
-  ctx.beginPath(); ctx.moveTo(330, 142); ctx.lineTo(335, 150); ctx.lineTo(340, 142); ctx.stroke()
+  const magnet = (x, y, color) => {
+    ctx.fillStyle = color
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'
+    ctx.beginPath(); ctx.arc(x - 2, y - 2, 2, 0, Math.PI * 2); ctx.fill()
+  }
 
-  // en liten uppåttrend
-  ctx.strokeStyle = green
-  ctx.lineWidth = 3
-  ctx.beginPath()
-  ctx.moveTo(408, 200); ctx.lineTo(438, 178); ctx.lineTo(464, 188); ctx.lineTo(490, 148)
-  ctx.stroke()
+  // post-it med 1–2 textstreck (bulletinFace-tekniken, förenklad)
+  const sticky = (x, y, color) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(Math.random() * 0.14 - 0.07)
+    ctx.fillStyle = 'rgba(0,0,0,0.13)'
+    ctx.fillRect(-24, -17, 52, 40)
+    ctx.fillStyle = color
+    ctx.fillRect(-26, -20, 52, 40)
+    ctx.strokeStyle = '#44403a'
+    ctx.lineWidth = 1.5
+    for (let r = 0; r < 2; r++) {
+      ctx.beginPath()
+      ctx.moveTo(-19, -8 + r * 11)
+      ctx.lineTo(-19 + 24 + Math.random() * 12, -8 + r * 11 + (Math.random() * 2 - 1))
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
 
-  // röd ring runt något "viktigt"
-  ctx.strokeStyle = red
-  ctx.lineWidth = 3
-  ctx.beginPath(); ctx.ellipse(335, 80, 48, 30, 0, 0, Math.PI * 2); ctx.stroke()
+  const check = (x, y) => { // grön bock
+    ctx.strokeStyle = green
+    ctx.lineWidth = 3.5
+    ctx.beginPath()
+    ctx.moveTo(x - 6, y); ctx.lineTo(x - 1, y + 6); ctx.lineTo(x + 9, y - 8)
+    ctx.stroke()
+  }
+
+  // ── gemensamt: projektets titel – tavlorna hör ihop ──
+  ctx.font = 'bold 20px sans-serif'
+  ctx.fillStyle = ink
+  ctx.fillText('PROJEKT 1984', 22, 32)
+  scribble(22, 40, 172, ink, 3)
+
+  if (variant === 'kanban') {
+    ctx.font = 'bold 11px sans-serif'
+    ctx.fillText('SPRINT 14  ·  v.28–29', 366, 30)
+
+    // kolumnavdelare
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(176, 56); ctx.lineTo(174, 244); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(344, 56); ctx.lineTo(346, 244); ctx.stroke()
+
+    // kolumnrubriker
+    ctx.font = 'bold 13px sans-serif'
+    ctx.fillStyle = ink
+    ctx.fillText('ATT GÖRA', 46, 74)
+    ctx.fillText('PÅGÅR', 226, 74)
+    ctx.fillText('KLART', 398, 74)
+
+    // lapparna: flest kvar att göra, färre pågår, klara till höger
+    sticky(88, 112, '#f6e97a')
+    sticky(70, 162, '#f2b8c6')
+    sticky(112, 208, '#f6e97a')
+    sticky(238, 118, '#bcd9f0')
+    sticky(282, 176, '#bcd9f0')
+    sticky(412, 112, '#c9ecc4'); check(412, 112)
+    sticky(452, 168, '#c9ecc4'); check(452, 168)
+
+    // riskmarkering: röd ring runt en pågående lapp – kontorets "OBS"
+    ctx.strokeStyle = red
+    ctx.lineWidth = 3
+    ctx.beginPath(); ctx.ellipse(282, 176, 38, 30, 0.1, 0, Math.PI * 2); ctx.stroke()
+    ctx.font = 'bold 12px sans-serif'
+    ctx.fillStyle = red
+    ctx.fillText('BLOCKERAD?', 240, 224)
+
+    magnet(30, 236, '#c0392b')
+    magnet(486, 58, '#2b6cb0')
+  } else { // 'roadmap'
+    ctx.font = 'bold 11px sans-serif'
+    ctx.fillText('TIDSPLAN  ·  BESLUT 9/7', 356, 30)
+
+    // tidslinjen med milstolpar: två avklarade, en kommande, leveransen
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 3
+    ctx.beginPath(); ctx.moveTo(36, 92); ctx.lineTo(476, 92); ctx.stroke()
+    const milestones = [
+      { x: 80,  done: true },
+      { x: 200, done: true },
+      { x: 320, done: false },
+      { x: 440, done: false, delivery: true },
+    ]
+    for (const m of milestones) {
+      ctx.beginPath(); ctx.arc(m.x, 92, 8, 0, Math.PI * 2)
+      if (m.done) { ctx.fillStyle = green; ctx.fill() }
+      else { ctx.strokeStyle = m.delivery ? red : ink; ctx.lineWidth = 3; ctx.stroke() }
+    }
+    ctx.font = 'bold 11px sans-serif'
+    ctx.fillStyle = ink
+    ctx.fillText('v.28', 68, 116); ctx.fillText('v.31', 188, 116)
+    ctx.fillText('v.34', 308, 116)
+    ctx.fillStyle = red
+    ctx.font = 'bold 13px sans-serif'
+    ctx.fillText('LEVERANS', 406, 68)
+    ctx.strokeStyle = red
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.ellipse(440, 92, 17, 15, 0, 0, Math.PI * 2); ctx.stroke()
+
+    // beslutslådor med pil (flödesschemat, återbrukat med mening)
+    ctx.strokeStyle = blue
+    ctx.lineWidth = 3
+    ctx.strokeRect(40, 152, 84, 46)
+    ctx.strokeRect(178, 152, 84, 46)
+    ctx.beginPath(); ctx.moveTo(124, 175); ctx.lineTo(178, 175); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(170, 170); ctx.lineTo(178, 175); ctx.lineTo(170, 180); ctx.stroke()
+    scribble(50, 170, 58, blue); scribble(50, 184, 44, blue)
+    scribble(188, 170, 58, blue); scribble(188, 184, 40, blue)
+
+    // åtgärdslista: rutor att bocka av, första avklarad
+    ctx.font = 'bold 12px sans-serif'
+    ctx.fillStyle = ink
+    ctx.fillText('ÅTGÄRDER', 316, 152)
+    for (let i = 0; i < 3; i++) {
+      const y = 166 + i * 26
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 2
+      ctx.strokeRect(316, y, 13, 13)
+      scribble(340, y + 9, 90 + Math.random() * 40, ink)
+    }
+    check(323, 172)
+
+    magnet(486, 236, '#2e7d32')
+    magnet(26, 62, '#c0392b')
+  }
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace

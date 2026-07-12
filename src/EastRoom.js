@@ -21,7 +21,7 @@ import { createWaterCooler,
 import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
 import { createGlassWall } from './GlassWall.js'
 import { createRug } from './Rug.js'
-import { createFloorStain } from './Spretigheter.js'
+import { createFloorStain, createTapeResidue, createMugRing } from './Spretigheter.js'
 import { createMug } from './DrinkingVessel.js'
 
 // Östra rummet. Origo i rummets mitt; placeras med set(14, 0, 0) i main.js.
@@ -109,6 +109,12 @@ export function createEastRoom(audioListener) {
   bulletinBoard.position.set(-5.85, 1.5, 2.8)
   bulletinBoard.rotation.y = Math.PI / 2 // vänd in i rummet (+x)
   room.add(bulletinBoard)
+
+  // tejprester bredvid anslagstavlan
+  const tapeResidue = createTapeResidue()
+  tapeResidue.position.set(-5.86, 1.55, 3.9) // strax söder om anslagstavlan
+  tapeResidue.rotation.y = Math.PI / 2
+  room.add(tapeResidue)
 
   // modern målning på östra väggen, mellan stolarna, vänd in mot rummet (−x)
   const modernPainting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
@@ -315,22 +321,22 @@ export function createEastRoom(audioListener) {
   table2.rotation.y = Math.PI / 2
   room.add(table2)
 
-  const chair3 = createChair({height: 1.4})
+  const chair3 = createChair({height: 1.1})
   chair3.position.set(table2.position.x + 0.65, 0, table2.position.z - 0.65)
   chair3.rotation.y = -Math.PI / 2
   room.add(chair3)
 
-  const chair4 = createChair({height: 1.4})
+  const chair4 = createChair({height: 1.1})
   chair4.position.set(table2.position.x + 0.65, 0, table2.position.z + 0.65)
   chair4.rotation.y = -Math.PI / 2
   room.add(chair4)
 
-  const chair5 = createChair({height: 1.4})
+  const chair5 = createChair({height: 1.1})
   chair5.position.set(table2.position.x - 0.65, 0, table2.position.z + 0.65)
   chair5.rotation.y = Math.PI / 1.6
   room.add(chair5)
 
-  const chair6 = createChair({height: 1.4})
+  const chair6 = createChair({height: 1.1})
   chair6.position.set(table2.position.x - 0.65, 0, table2.position.z - 0.65)
   chair6.rotation.y = Math.PI / 2.3
   room.add(chair6)
@@ -346,6 +352,11 @@ export function createEastRoom(audioListener) {
   })
   tableFlower.position.set(table2.position.x + 0.1, 0.91, table2.position.z)
   room.add(tableFlower)
+
+  // fläckar från muggar på bordet
+  const mugRing = createMugRing()
+  mugRing.position.set(table2.position.x - 0.15, 0.904, table2.position.z + 0.15)
+  room.add(mugRing)
 
   // bord vid västra väggen
   const table = createTable({ width: 2.5, depth: 1.4, height: 0.9 })

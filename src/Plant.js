@@ -26,19 +26,53 @@ function shadowify(group) {
   return group
 }
 
-// ── den befintliga kontorsplantan – samma utseende som förut ──
-export function createPlant() {
+// ── kontorsplanta: bladverk på stjälkar ur en kruka ──
+// height = växtens höjd över jorden (Flower-konventionen).
+// Default ≈ gamla utseendets höjd → befintliga anrop ser likvärdiga ut.
+export function createPlant({
+  height = 0.75,
+  leafCount = 9,
+  leafColor = 0x3f7d3a,
+  potColor = 0xb5651d,
+} = {}) {
   const plant = new THREE.Group()
-  plant.add(makePot())
+  const s = height / 0.75 // skalfaktor: kruka och blad följer växtens storlek
 
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d3a })
-  for (const [x, y, z, r] of [
-    [0, 0.55, 0, 0.22], [0.12, 0.7, 0.05, 0.18],
-    [-0.1, 0.72, -0.06, 0.16], [0.02, 0.85, 0.02, 0.14],
-  ]) {
-    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), leafMat)
-    leaf.position.set(x, y, z)
-    plant.add(leaf)
+  const pot = makePot({
+    radiusTop: 0.18 * s, radiusBottom: 0.13 * s, height: 0.3 * s, color: potColor,
+  })
+  plant.add(pot)
+  const baseY = pot.userData.soilY
+
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2e5c2a, roughness: 0.8 })
+  const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.7 })
+
+  // varje "blad" = pivot vid jorden + lutande stjälk + ellipsoidblad i toppen.
+  // Pivoten gör att stjälk och blad lutar SOM EN ENHET ut från mitten.
+  for (let i = 0; i < leafCount; i++) {
+    const ang = i * 2.4 + Math.random() * 0.3        // 137°-varvet + lite oreda
+    const frac = 0.55 + Math.random() * 0.45          // stjälkens längd: 55–100 % av height
+    const stemLen = height * frac
+    const lean = 0.18 + (1 - frac) * 0.5              // korta stjälkar lutar mer utåt
+
+    const pivot = new THREE.Group()
+    pivot.position.y = baseY
+    pivot.rotation.y = -ang
+    pivot.rotation.z = lean
+
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006 * s, 0.011 * s, stemLen, 6), stemMat)
+    stem.position.y = stemLen / 2
+    pivot.add(stem)
+
+    // bladet: ellipsoiden från Flower, men störst och hängande i toppen
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.085 * s, 8, 6), leafMat)
+    leaf.scale.set(2.1, 0.25, 0.75)
+    leaf.position.set(0.1 * s, stemLen, 0)
+    leaf.rotation.z = -0.5 + Math.random() * 0.25 // hänger nedåt, olika mycket
+    pivot.add(leaf)
+
+    plant.add(pivot) // ← raden jag tappade: utan den är hela enheten föräldralös
   }
 
   return shadowify(plant)

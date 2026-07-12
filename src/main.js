@@ -83,7 +83,7 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(0, 0, -12)
+player.position.set(15, 0, -12)
 player.rotation.y = 50
 scene.add(player)
 

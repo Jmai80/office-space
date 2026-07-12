@@ -188,3 +188,52 @@ export function createTapeResidue({ width = 0.45, height = 0.6 } = {}) {
   })
   return wallDecal(width, height, material)
 }
+
+// ── papperstuss: ihopknycklad ikosaeder ──
+// Tre grepp bort från "boll": (1) skarpa veck via grov, polariserad knuff,
+// (2) 2–3 slumpade TRYCKRIKTNINGAR ger asymmetriska buktar (handen som
+// knycklade), (3) tillplattning via non-uniform skalning (musknepet).
+// Hörnkopiorna delar fortfarande knuff via positions-Map:en – annars hål.
+export function createPaperBall({ size = 0.06 } = {}) {
+  const geo = new THREE.IcosahedronGeometry(size / 2, 1)
+  const pos = geo.attributes.position
+  const v = new THREE.Vector3()
+  const moved = new Map()
+
+  // handens tryck: 2–3 riktningar som knycklar in sina omgivningar extra
+  const presses = []
+  for (let i = 0; i < 2 + Math.floor(rand(0, 2)); i++) {
+    presses.push(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize())
+  }
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i)
+    const key = `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`
+    if (!moved.has(key)) {
+      const dir = v.clone().normalize()
+      // polariserad grundknuff: mest inknycklat eller utstickande, sällan mitt emellan
+      let f = Math.random() < 0.6 ? rand(0.55, 0.8) : rand(1.1, 1.45)
+      // tryckriktningarna packar ihop sin sida av tussen
+      for (const p of presses) {
+        const align = dir.dot(p) // 1 = rakt mot trycket, −1 = motsatt sida
+        if (align > 0.3) f *= 1 - align * rand(0.25, 0.45)
+      }
+      moved.set(key, v.clone().multiplyScalar(f))
+    }
+    const nv = moved.get(key)
+    pos.setXYZ(i, nv.x, nv.y, nv.z)
+  }
+  geo.computeVertexNormals()
+
+  const ball = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0xf2efe6,
+    roughness: 0.95,
+    flatShading: true,
+  }))
+  // tillplattad och olikformig – ett ark blir aldrig en sfär
+  ball.scale.set(rand(0.9, 1.15), rand(0.55, 0.7), rand(0.9, 1.15))
+  ball.position.y = size * 0.3 // lägre tyngdpunkt nu när den är platt
+  ball.rotation.y = rand(0, Math.PI * 2) // BARA y – plattheten ska ligga MOT golvet
+  ball.castShadow = true
+  return ball
+}

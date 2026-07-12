@@ -12,9 +12,13 @@ import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
 import { createRug } from './Rug.js'
 import { createTable } from './Table.js'
-import { createWallScribble, createFloorStain } from './Spretigheter.js'
+import { createWallScribble, 
+         createFloorStain, 
+         createMugRing,
+         createPaperBall } from './Spretigheter.js'
 import { createMug } from './DrinkingVessel.js'
 import { createScreen } from './Appliance.js'
+import { createWastebasket } from './Wastebasket.js'
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
@@ -32,7 +36,7 @@ export function createNorthRoom(audioListener) {
   guardChair.rotation.y = Math.PI / 1.6
   room.add(guardChair)
 
-  const mirror = createMirror(4.4, 2.2)
+  const mirror = createMirror({ width: 4, height: 2 })
   mirror.position.set(0, 1.25, -5.88) // platt mot bortre väggen
   room.add(mirror)
 
@@ -116,7 +120,7 @@ export function createNorthRoom(audioListener) {
   room.add(officeChair4)
 
   // whiteboard på norra väggen framför skrivborden
-  const whiteboard = createBoard({ width: 2.4, height: 1.2, faceMaterial: whiteboardFace() })
+  const whiteboard = createBoard({ width: 3.1, height: 2.2, faceMaterial: whiteboardFace() })
   whiteboard.position.set(10.88, 1.5, -5.88) // strax framför väggen, i ögonhöjd
   room.add(whiteboard)
 
@@ -151,7 +155,7 @@ export function createNorthRoom(audioListener) {
   room.add(waterCoolerStation)
 
 
-  const plant = createPlant()
+  const plant = createPlant({height: 1.75})
   plant.position.set(18, 0, -4) // nordöstra hörnet
   room.add(plant)
 
@@ -330,6 +334,24 @@ export function createNorthRoom(audioListener) {
   scribbleTech.position.set(-19.86, 1.2, 4.8)
   scribbleTech.rotation.y = Math.PI / 2 // vänd mot +x
   room.add(scribbleTech)
+
+  const wastebasket = createWastebasket({ height: 0.4 })
+  wastebasket.position.set(-14.6, 0, -4.9)
+  room.add(wastebasket)
+
+  // missarna på golvet – samma format
+  const paper1 = createPaperBall({ size: 0.16 })  
+  paper1.position.set(-14.6, 0, -3.9)
+  room.add(paper1)
+
+  const paper2 = createPaperBall({ size: 0.13 })  
+  paper2.position.set(-15.6, 0, -4.2)
+  room.add(paper2)
+
+  // ...och en som faktiskt träffade: vilar i korgens öppning
+  const paper3 = createPaperBall({ size: 0.28 })
+  paper3.position.set(-14.6, 0.42, -4.9)
+  room.add(paper3)
 
   room.userData.obstacles = [
   glassWall, glassWall2,
