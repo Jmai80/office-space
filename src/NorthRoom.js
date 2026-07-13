@@ -19,6 +19,7 @@ import { createWallScribble,
 import { createMug } from './DrinkingVessel.js'
 import { createScreen } from './Appliance.js'
 import { createWastebasket } from './Wastebasket.js'
+import { createLurker } from './Lurker.js'
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
@@ -36,7 +37,7 @@ export function createNorthRoom(audioListener) {
   guardChair.rotation.y = Math.PI / 1.6
   room.add(guardChair)
 
-  const mirror = createMirror({ width: 4, height: 2 })
+  const mirror = createMirror({ width: 6, height: 2 })
   mirror.position.set(0, 1.25, -5.88) // platt mot bortre väggen
   room.add(mirror)
 
@@ -185,6 +186,31 @@ export function createNorthRoom(audioListener) {
   cctv.rotation.y = 0.5 // vriden ut från norra väggen, in mot teknikrummet
   room.add(cctv)
 
+  // ── monitorn står AVSTÄNGD tills teknikrummet öppnas (TV:ns Av-teknik) ──
+  const cctvFace = cctv.userData.face
+  cctvFace.material.color.set(0x0a0a0c)
+  cctvFace.material.emissiveIntensity = 0
+
+  // uppstart: sprak + blinkande tändning, sen stabil bild, sen uppträdandet
+  const powerOnCctv = () => {
+    const mat = cctvFace.material
+    cctv.userData.lurker.boot() // spraket i själva bilden
+    let flickers = 6
+    const flick = () => {
+      const on = mat.emissiveIntensity === 0
+      mat.emissiveIntensity = on ? 0.85 : 0
+      mat.color.set(on ? 0xffffff : 0x0a0a0c)
+      if (--flickers > 0) setTimeout(flick, 60 + Math.random() * 160)
+      else {
+        mat.emissiveIntensity = 0.85 // stabil –
+        mat.color.set(0xffffff)
+        setTimeout(() => cctv.userData.lurker.play(), 3000) // – i tre sekunder.
+      }
+    }
+    flick()
+  }
+
+
   // planta i sydvästra hörnet (createPlant tar inga parametrar ännu)
   const plant2 = createPlant()
   plant2.position.set(-18, 0, 4)
@@ -209,9 +235,14 @@ export function createNorthRoom(audioListener) {
   const doorInteract = techDoor.userData.onInteract
   techDoor.userData.locked = true
   techDoor.userData.label = 'Låst – ange kod på panelen'
+  let cctvAwakened = false
   techDoor.userData.onInteract = () => {
     if (techDoor.userData.locked) return // rycker i handtaget: inget händer
     doorInteract()
+    if (!cctvAwakened) {
+      cctvAwakened = true // spelas EN gång – skräck tål inte repris
+      setTimeout(powerOnCctv, 2500) // spelaren hinner kliva in i rummet
+    }
   }
 
   const CODE = '1984' // övervakningskontorets självklara val
@@ -352,6 +383,63 @@ export function createNorthRoom(audioListener) {
   const paper3 = createPaperBall({ size: 0.28 })
   paper3.position.set(-14.6, 0.42, -4.9)
   room.add(paper3)
+
+  // ── spegelskrämmen: LÅST SCEN (cinematic) ──
+  // Positionstriggad: kameran tar över, buildup.wav (4 s) stiger,
+  // gestalten står i spegeln, blicken tänds, suset klipps – borta.
+  const lurker = createLurker()
+  lurker.position.set(0, 0, 5.6) // dörröppningen, world z ≈ −8.4
+  lurker.rotation.y = Math.PI
+  lurker.visible = false
+  room.add(lurker)
+
+  // regissören: osynlig punkt som äger scenens kameravinkel (fokuskontraktet,
+  // precis som radion – men cinematic: kan inte avbrytas med I/Escape)
+  const director = new THREE.Group()
+  director.position.set(0, 0, 0) // rummets mitt
+  director.userData.cinematic = true
+  director.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 1.6, 0),      // ögonhöjd mitt i rummet...
+    targetLocal: new THREE.Vector3(0, 1.25, -5.88), // ...blicken rakt in i spegeln
+  }
+  room.add(director)
+
+  // ljudet FÖRLADDAS vid bygget – en synkkritisk scen får inte
+  // vänta på nätet (därav inte lazy-hjälparen createOneShotSound)
+  const buildup = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/buildup.wav', (b) => {
+    buildup.setBuffer(b)
+    buildup.setVolume(0.9)
+  })
+
+  let mirrorScare = 'armed' // 'armed' | 'playing' | 'done'
+  let sceneTime = 0
+  const SCENE_LEN = 4 // = klippets längd
+
+  room.userData.onFrame = (player, delta, cutscene) => {
+    if (mirrorScare === 'done') return
+
+    if (mirrorScare === 'armed') {
+      const p = player.position // triggerzon: mellan dörr och spegel, närmre spegeln
+      if (p.z < -15 && p.z > -19 && Math.abs(p.x) < 2.5 && buildup.buffer) {
+        mirrorScare = 'playing'
+        sceneTime = 0
+        cutscene.enter(director)
+        buildup.play()
+        lurker.visible = true
+        lurker.userData.eyeMat.emissiveIntensity = 0 // silhuett först
+      }
+    } else if (mirrorScare === 'playing') {
+      sceneTime += delta
+      lurker.rotation.y = Math.PI + Math.sin(performance.now() / 1000 * 1.1) * 0.06
+      if (sceneTime > 2.6) lurker.userData.eyeMat.emissiveIntensity = 1.6 // blicken tänds
+      if (sceneTime >= SCENE_LEN) { // suset klipps tvärt – och den är borta
+        lurker.visible = false
+        cutscene.exit()
+        mirrorScare = 'done'
+      }
+    }
+  }
 
   room.userData.obstacles = [
   glassWall, glassWall2,

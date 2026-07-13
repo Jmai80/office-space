@@ -1,7 +1,8 @@
 import './style.css'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { createKeyboard, createMouse } from './Peripherals.js'
+import { createLurker } from './Lurker.js'
+import { Player } from './Player.js'
 
 // minimal scen – bara för att titta på en sak i taget
 const scene = new THREE.Scene()
@@ -28,12 +29,13 @@ scene.add(new THREE.GridHelper(6, 12))   // 6 m brett, 12 rutor → 0,5 m per ru
 scene.add(new THREE.AxesHelper(0.5))     // röd = x, grön = y, blå = z
 
 // själva objektet vi vill granska
-const keyboard = createKeyboard()
-scene.add(keyboard)
-const mouse = createMouse()
-mouse.position.set(0.32, 0, 0.02)
-mouse.rotation.y = -0.3 // musen ligger alltid lite snett i verkligheten
-scene.add(mouse)
+const lurker = createLurker()
+lurker.position.set(0, 0, 0)
+scene.add(lurker)
+
+const player = new Player()
+player.position.set(1, 0, 0)
+scene.add(player)
 
 // muskontroll: dra för att rotera, scrolla för att zooma
 const controls = new OrbitControls(camera, renderer.domElement)

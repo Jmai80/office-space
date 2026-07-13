@@ -61,9 +61,11 @@ for (const [room, x, z] of rooms) {
 // inte klämmas mot ytor man ser rakt igenom.
 const colliders = [floorplan]
 const obstacles = []
+const frameHooks = [] // rummens puls: körs varje frame, oavsett vad som syns
 for (const [room] of rooms) {
   if (room.userData.colliders) colliders.push(...room.userData.colliders)
   if (room.userData.obstacles) obstacles.push(...room.userData.obstacles)
+  if (room.userData.onFrame) frameHooks.push(room.userData.onFrame)
 }
 const playerColliders = [...colliders, ...obstacles]
 
@@ -83,7 +85,7 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(15, 0, -12)
+player.position.set(3.5, 0, -17)
 player.rotation.y = 50
 scene.add(player)
 
@@ -188,7 +190,7 @@ function enterFocus(obj) {
   focusTargetPos.copy(obj.userData.focus.targetLocal)
   obj.localToWorld(focusTargetPos)
   renderFocusMenu()
-  focusMenu.style.display = 'block'
+  focusMenu.style.display = obj.userData.menuHtml ? 'block' : 'none' // cinematics har ingen meny
   prompt.style.display = 'none'
 }
 
@@ -197,8 +199,11 @@ function exitFocus() {
   focusMenu.style.display = 'none'
 }
 
+const cutscene = { enter: enterFocus, exit: exitFocus } // regi-API till rummen
+
 window.addEventListener('keydown', (event) => {
   if (focusMode) {
+    if (focusMode.userData.cinematic) return // låst scen: inga tangenter biter
     if (event.key === 'i' || event.key === 'I' || event.key === 'Escape') {
       exitFocus()
       return
@@ -242,6 +247,7 @@ function animate() {
 
   const delta = clock.getDelta()
 player.update(delta, focusMode ? noKeys : keys, playerColliders)
+for (const hook of frameHooks) hook(player, delta, cutscene)
 
   hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
                 + `z: ${player.position.z.toFixed(2)}\n`

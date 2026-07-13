@@ -971,14 +971,6 @@ export function createKeypad({ color = 0x3a3a40 } = {}) {
 //   'stand' – fot, BÄNKOBJEKT (ställs ovanpå möbler, origo i botten)
 //   'wall'  – platt VÄGGOBJEKT (origo i baksidan, växer ut i +z)
 //   'arm'   – ledad arm, VÄGGOBJEKT (övervakningsmonitor-stil)
-// video: '/video/klipp.mp4' ger rörlig bild (VideoTexture);
-// utan video visas en testbild (canvas) – skärmen är aldrig död.
-// ─────────────────────────────────────────────────────────────
-// ─────────────────────────────────────────────────────────────
-// Skärm/TV/monitor. mount väljer upphängning:
-//   'stand' – fot, BÄNKOBJEKT (ställs ovanpå möbler, origo i botten)
-//   'wall'  – platt VÄGGOBJEKT (origo i baksidan, växer ut i +z)
-//   'arm'   – ledad arm, VÄGGOBJEKT (övervakningsmonitor-stil)
 // video: '/video/klipp.mp4' ger rörlig bild (VideoTexture).
 // feed (utan video): 'bars' = testbild, 'cctv' = övervakningsbild
 // med REALTIDSKLOCKA och blinkande REC (väggklockans teknik, i textur).
@@ -1001,6 +993,7 @@ export function createScreen({
   let faceMap
   let videoEl = null
   let updateFeed = null // sätts av cctv-läget
+  let lurkerRef = null  // sätts av cctv-läget – cctv-skärmar kan hemsökas
 
   if (video) {
     videoEl = document.createElement('video')
@@ -1017,11 +1010,93 @@ export function createScreen({
     const ctx = canvas.getContext('2d')
     const tex = new THREE.CanvasTexture(canvas)
 
+    // Lurkern: regisseras UTIFRÅN via userData-kontraktet (som lås-dekoratorn –
+    // skärmen vet inget om varför eller när). visible flippas av världen.
+    // Lurkern: tillståndsmaskin med faser i stället för en boolesk.
+    // phase: 'hidden' | 'doorway' (vaggar i dörren) | 'approach' (kommer
+    // närmare i hackiga steg) | 'gone'. Regisseras utifrån via play().
+    const lurker = {
+      phase: 'hidden',
+      phaseStart: 0,
+      play() { // hela sekvensen: dörr 5 s → närmande 4 s → borta
+        lurker.phase = 'doorway'
+        lurker.phaseStart = performance.now() / 1000
+      },
+      boot() { // uppstartssprak utan gestalt – används när skärmen slås på
+        lurker.phase = 'boot'
+        lurker.phaseStart = performance.now() / 1000
+      },
+    }
+    lurkerRef = lurker
+
+    const drawLurker = () => {
+      const t = performance.now() / 1000
+      const inPhase = t - lurker.phaseStart
+
+      if (lurker.phase === 'boot') {
+        if (inPhase > 1.2) lurker.phase = 'hidden'
+        return // bara sprak, ingen gestalt
+      }
+
+      // fasövergångar: tiden driver, som kaffebryggaren
+     if (lurker.phase === 'doorway' && inPhase > 5) {
+        lurker.phase = 'approach'
+        lurker.phaseStart = t
+      } else if (lurker.phase === 'approach' && inPhase > 4) {
+        lurker.phase = 'stare' // framme. och den tittar rakt in i kameran.
+        lurker.phaseStart = t
+      } else if (lurker.phase === 'stare' && inPhase > 1.5) {
+        lurker.phase = 'hidden'
+        return
+      }
+
+      // närhet 0–1: 0 = i dörren, 1 = obehagligt nära kameran
+      let close = 0
+      let sway = 0
+      if (lurker.phase === 'doorway') {
+        sway = Math.sin(t * 1.1) * 1.5 // långsam vaggning – DET ögat fångar
+      } else if (lurker.phase === 'approach') {
+        close = Math.min(inPhase / 3.5, 1) * 0.55 // närmandet slutar där staren tar vid
+        close = Math.floor(close * 4) / 4 // KVANTISERAT: fyra hackiga kliv, ingen glidning
+      } else if (lurker.phase === 'stare') {
+        close = 0.55 // nära nog att dominera bilden – men hela huvudet i bild
+      }
+
+      // perspektiv: närmare = större och lägre i bild
+      const scale = 1 + close * 5           // upp till 6× dörrstorleken
+      const cx = 128 + sway
+      const footY = 83 + close * 58          // fötterna vandrar ner mot bildkanten
+      const bodyW = 6 * scale, bodyH = 22 * scale
+
+      ctx.fillStyle = close > 0.5 ? '#08090b' : '#0d0f12' // mörknar när den närmar sig
+      ctx.fillRect(cx - bodyW / 2, footY - bodyH, bodyW, bodyH)          // kropp
+      ctx.beginPath()                                                     // huvud
+      ctx.ellipse(cx, footY - bodyH - 3 * scale, 2.5 * scale, 4 * scale, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillRect(cx - bodyW / 2 - 2 * scale, footY - bodyH * 0.85,      // armar:
+        2 * scale, bodyH * 0.62)                                          // för långa,
+      ctx.fillRect(cx + bodyW / 2, footY - bodyH * 0.85,
+        2 * scale, bodyH * 0.62)
+      // blicken: två svagt lysande punkter – det enda ljusa i gestalten.
+      // Bara i stare-fasen. Den vet att du tittar.
+      if (lurker.phase === 'stare') {
+        const headY = footY - bodyH - 3 * scale
+        const eyeGap = 1.1 * scale
+        ctx.fillStyle = '#c8cfd6' // kallt gråvitt – reflekterande, inte självlysande
+        ctx.beginPath()
+        ctx.ellipse(cx - eyeGap, headY - 0.5 * scale, 0.55 * scale, 0.8 * scale, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.ellipse(cx + eyeGap, headY - 0.5 * scale, 0.55 * scale, 0.8 * scale, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }                                            // stilla
+    }
+
     let lastSec = -1
     const draw = () => {
       // gråskale-korridor: golv, flyktlinjer, en dörr långt bort
       ctx.fillStyle = '#252a30'
-      ctx.fillRect(0, 0, 256, 96)
+      ctx.fillRect(0, 0, 256, 144)
       ctx.fillStyle = '#3a4048'
       ctx.beginPath()
       ctx.moveTo(0, 144); ctx.lineTo(96, 82); ctx.lineTo(160, 82); ctx.lineTo(256, 144)
@@ -1033,6 +1108,7 @@ export function createScreen({
       }
       ctx.fillStyle = '#1a1e23'
       ctx.fillRect(112, 46, 32, 38) // dörren i fonden
+      if (lurker.phase !== 'hidden') drawLurker()
       // lite sensorbrus
       ctx.fillStyle = 'rgba(255,255,255,0.06)'
       for (let i = 0; i < 40; i++) {
@@ -1050,6 +1126,27 @@ export function createScreen({
         ctx.beginPath(); ctx.arc(236, 12, 5, 0, Math.PI * 2); ctx.fill()
         ctx.fillText('REC', 204, 16)
       }
+      // ── störningar: signalen mår dåligt när den är nära ──
+      if (lurker.phase !== 'hidden' && lurker.phase !== 'doorway') {
+        const severity = lurker.phase === 'approach' ? 0.4 : 1
+        // ryckande ränder: rader klipps ut och skjuts i sidled (klassisk glitch)
+        for (let i = 0; i < 5 * severity; i++) {
+          const y = Math.floor(Math.random() * 140)
+          const band = ctx.getImageData(0, y, 256, 2 + Math.random() * 3)
+          ctx.putImageData(band, (Math.random() - 0.5) * 22 * severity, y)
+        }
+        // brusexplosion ovanpå
+        ctx.fillStyle = `rgba(255,255,255,${0.04 + 0.08 * severity})`
+        for (let i = 0; i < 120 * severity; i++) {
+          ctx.fillRect(Math.random() * 256, Math.random() * 144, 2, 1)
+        }
+        // vit blixt i exakt ögonblicket blicken tänds – den perifera signalen
+        if (lurker.phase === 'stare' &&
+            performance.now() / 1000 - lurker.phaseStart < 0.1) {
+          ctx.fillStyle = 'rgba(230,235,240,0.75)'
+          ctx.fillRect(0, 0, 256, 144)
+        }
+      }
       tex.needsUpdate = true // ladda upp den nya bilden till GPU:n
     }
     draw()
@@ -1057,7 +1154,7 @@ export function createScreen({
     // väggklockans realtidsteknik, fast på en TEXTUR: rita om vid nytt sekundslag
     updateFeed = () => {
       const sec = new Date().getSeconds()
-      if (sec !== lastSec) { lastSec = sec; draw() }
+      if (sec !== lastSec || lurker.phase !== 'hidden') { lastSec = sec; draw() }
     }
     faceMap = tex
   } else {
@@ -1144,6 +1241,7 @@ export function createScreen({
   screen.add(panel)
 
   screen.userData = { video: videoEl, face }
+  screen.userData.lurker = lurkerRef // null för icke-cctv-skärmar
   return shadowify(screen)
 }
 
