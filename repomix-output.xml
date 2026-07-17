@@ -42,10 +42,12 @@ The content is organized as follows:
 <directory_structure>
 public/
   audio/
+    buildup.wav
     classic.mp3
     drink.mp3
     hissmusik.mp3
     jazz.mp3
+    pling.mp3
 src/
   Appliance.js
   Board.js
@@ -63,10 +65,12 @@ src/
   InnerWall.js
   Lamp.js
   Laptop.js
+  Lurker.js
   main.js
   Mirror.js
   NorthRoom.js
   OfficeChair.js
+  Peripherals.js
   Plant.js
   Player.js
   preview.js
@@ -77,6 +81,7 @@ src/
   Table.js
   Textures.js
   WallBuilder.js
+  WasteBasket.js
   WestRoom.js
   WhiteGoods.js
 .gitignore
@@ -289,35 +294,6 @@ export function createCenterRoom() {
   room.add(plant)
 
   return room
-}
-</file>
-
-<file path="src/Chair.js">
-import * as THREE from 'three'
-
-export function createChair() {
-  const chair = new THREE.Group()
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2e3338 })
-  const seatH = 0.45
-
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 0.45), mat)
-  seat.position.y = seatH
-  chair.add(seat)
-
-  const back = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 0.05), mat)
-  back.position.set(0, seatH + 0.25, -0.2)
-  chair.add(back)
-
-  const legGeo = new THREE.BoxGeometry(0.05, seatH, 0.05)
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const leg = new THREE.Mesh(legGeo, mat)
-      leg.position.set(sx * 0.185, seatH / 2, sz * 0.185)
-      chair.add(leg)
-    }
-  }
-
-  return chair
 }
 </file>
 
@@ -552,17 +528,79 @@ export function createLaptop() {
 }
 </file>
 
-<file path="src/Mirror.js">
+<file path="src/Lurker.js">
 import * as THREE from 'three'
-import { Reflector } from 'three/addons/objects/Reflector.js'
 
-export function createMirror(width, height) {
-  const geometry = new THREE.PlaneGeometry(width, height)
-  return new Reflector(geometry, {
-    color: 0x8a929c,
-    textureWidth: 1024,
-    textureHeight: 1024,
+// ─────────────────────────────────────────────────────────────
+// Lurkern. Player-figurens byggstenar med brutna proportioner:
+// för lång, för smal, armar förbi knäna, litet avlångt huvud
+// utan hals, inga fötter. Ögonen är det enda ljusa (CCTV-språket).
+// userData: { eyes } – regi kan tända/släcka blicken.
+// ─────────────────────────────────────────────────────────────
+export function createLurker({ height = 2.2 } = {}) {
+  const lurker = new THREE.Group()
+  const s = height / 2.2
+
+  // nästan-svart och HELT matt – den ska sluka ljus, inte fånga det
+  const voidMat = new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 1.0 })
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: 0xc8cfd6, emissive: 0xc8cfd6, emissiveIntensity: 0.5, // svag glans, inte lampa
   })
+
+  // ── ben: långa smala pinnar som bara... slutar. Inga fötter. ──
+  const legL = 1.05 * s
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035 * s, 0.045 * s, legL, 8), voidMat)
+    leg.position.set(sx * 0.07 * s, legL / 2, 0)
+    lurker.add(leg)
+  }
+
+  // ── bål: smalare än en människas, aningen framåtlutad ──
+  const torsoH = 0.75 * s
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26 * s, torsoH, 0.14 * s), voidMat)
+  torso.position.set(0, legL + torsoH / 2 - 0.02 * s, 0)
+  torso.rotation.x = 0.06 // knappt märkbar lutning framåt – "på väg mot dig"
+  lurker.add(torso)
+
+  const shoulderY = legL + torsoH - 0.06 * s
+
+  // ── armar: pivot vid axeln (Player-mönstret), men FÖR LÅNGA ──
+  // människoarm ≈ 45 % av kroppen; dessa är 58 % och når förbi knäna
+  const armL = 1.28 * s
+  for (const sx of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(sx * 0.15 * s, shoulderY, 0)
+    pivot.rotation.z = sx * 0.05 // hänger tätt intill kroppen, lite stelt
+    const arm = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028 * s, 0.02 * s, armL, 8), voidMat)
+    arm.position.y = -armL / 2
+    pivot.add(arm)
+    lurker.add(pivot)
+  }
+
+  // ── huvud: för litet, avlångt, DIREKT på bålen – ingen hals ──
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.085 * s, 12, 10), voidMat)
+  head.scale.set(0.8, 1.45, 0.85)
+  head.position.set(0, shoulderY + 0.13 * s, 0.015 * s)
+  lurker.add(head)
+
+  // ── ögonen: två gråvita punkter, vända mot +z (dit den "tittar") ──
+  const eyes = new THREE.Group()
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.013 * s, 8, 8), eyeMat)
+    eye.position.set(sx * 0.032 * s, 0, 0)
+    eyes.add(eye)
+  }
+  eyes.position.set(0, shoulderY + 0.15 * s, 0.075 * s)
+  lurker.add(eyes)
+
+  // ingen castShadow – en skugga från något som "inte finns" avslöjar
+  // den för tidigt, och skuggor kräver ändå ljus den aldrig ska stå i
+
+  lurker.userData = { eyes, eyeMat } // regi: eyeMat.emissiveIntensity = 0/0.5/1.6
+  return lurker
 }
 </file>
 
@@ -645,6 +683,117 @@ export function createOfficeChair({
   chair.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
 
   return chair
+}
+</file>
+
+<file path="src/Peripherals.js">
+import * as THREE from 'three'
+
+// ─────────────────────────────────────────────────────────────
+// Skrivbordstillbehör: tangentbord och mus.
+// Bänkobjekt (origo i botten, ställs ovanpå möbler).
+// Tangentbordet "skrivs" i −z-riktning: kablarna/bakkanten åt +z? Nej –
+// framkanten (mellanslag) åt +z, mot användaren, som laptopen.
+// ─────────────────────────────────────────────────────────────
+
+export function createKeyboard({ width = 0.42, color = 0x2e2e33 } = {}) {
+  const keyboard = new THREE.Group()
+  const s = width / 0.42 // skalfaktor: designen är ritad för bredden 0.42
+
+  const depth = 0.15 * s
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
+  const keyMat  = new THREE.MeshStandardMaterial({ color: 0x4a4a52, roughness: 0.45 })
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0x3a3a42, roughness: 0.45 })
+
+  // ── basplattan: tunn kil – bakkanten aningen högre än framkanten ──
+  const base = new THREE.Mesh(new THREE.BoxGeometry(width, 0.014 * s, depth), bodyMat)
+  base.position.y = 0.007 * s
+  base.rotation.x = 0.06 // liten lutning mot användaren, som riktiga bord-tangentbord
+  keyboard.add(base)
+
+  // ── tangenterna: rad för rad, med RADSPECIFIKA bredder ──
+  // Varje rad är en lista av relativa bredder; 1 = standardtangent.
+  // Det är variationen (Tab 1.5, Caps 1.75, Shift 2.25, mellanslag 6)
+  // som gör att ögat läser "tangentbord" och inte "rutnät".
+  const rows = [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],          // sifferraden + backspace
+    [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5],      // Tab-raden
+    [1.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.25],        // Caps + Enter
+    [2.25, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.75],           // Shift-raden
+    [1.25, 1.25, 1.25, 6, 1.25, 1.25, 1.25],           // Ctrl/Alt + MELLANSLAG
+  ]
+
+  const unit = width / 14.6   // grundtangentens bredd (14.6 enheter ryms på plattan)
+  const gap = unit * 0.12     // luft mellan tangenterna
+  const keyD = depth / 5.9    // tangentdjup så 5 rader + marginal ryms
+  const keyH = 0.008 * s
+
+  for (let r = 0; r < rows.length; r++) {
+    const widths = rows[r]
+    // radens totala bredd → centrera raden på plattan
+    const totalUnits = widths.reduce((a, b) => a + b, 0)
+    let cursor = -(totalUnits * unit) / 2
+
+    for (let k = 0; k < widths.length; k++) {
+      const w = widths[k] * unit
+      const isModifier = widths[k] !== 1 // bredare tangent = mörkare (accent)
+      const key = new THREE.Mesh(
+        new THREE.BoxGeometry(w - gap, keyH, keyD - gap),
+        isModifier ? accentMat : keyMat
+      )
+      key.position.set(
+        cursor + w / 2,
+        0.014 * s + keyH / 2 + (2 - r) * 0.0035 * s, // bakre rader lite högre (kilen)
+        -depth / 2 + keyD * (r + 0.7)
+      )
+      key.rotation.x = 0.06 // följ plattans lutning
+      keyboard.add(key)
+      cursor += w
+    }
+  }
+
+  keyboard.traverse((o) => { if (o.isMesh) o.castShadow = true })
+  return keyboard
+}
+
+export function createMouse({ length = 0.11, color = 0x2e2e33 } = {}) {
+  const mouse = new THREE.Group()
+  const s = length / 0.11
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x17171a, roughness: 0.7 })
+
+  // ── kroppen: svarvad kupol (LatheGeometry, som muggen/kylaren)... ──
+  const profile = [
+    new THREE.Vector2(0.000, 0.000),
+    new THREE.Vector2(0.030 * s, 0.000),
+    new THREE.Vector2(0.031 * s, 0.008 * s),
+    new THREE.Vector2(0.028 * s, 0.020 * s),
+    new THREE.Vector2(0.018 * s, 0.030 * s),
+    new THREE.Vector2(0.000, 0.034 * s),
+  ]
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), bodyMat)
+  // ...men en mus är AVLÅNG: skala kupolen i z-led. Nytt grepp –
+  // non-uniform skalning gör en rund form till en droppe.
+  body.scale.z = 1.7
+  mouse.add(body)
+
+  // ── skarven mellan knapparna: tunn mörk linje längs framhalvan ──
+  const seam = new THREE.Mesh(
+    new THREE.BoxGeometry(0.0015 * s, 0.002 * s, 0.028 * s), darkMat)
+  seam.position.set(0, 0.0335 * s, 0.032 * s)
+  seam.rotation.x = 0.24 // följ kupolens fall mot framkanten
+  mouse.add(seam)
+
+  // ── scrollhjulet: liten mörk cylinder, halvt nedsänkt ──
+  const wheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.006 * s, 0.006 * s, 0.004 * s, 12), darkMat)
+  wheel.rotation.z = Math.PI / 2 // fäll cylindern så hjulet rullar i z-led
+  wheel.position.set(0, 0.033 * s, 0.018 * s)
+  mouse.add(wheel)
+
+  mouse.traverse((o) => { if (o.isMesh) o.castShadow = true })
+  return mouse
 }
 </file>
 
@@ -740,143 +889,6 @@ export function createRug({ width = 2.2, depth = 1.5, style } = {}) {
   rug.position.y = 0.008
   rug.receiveShadow = true
   return rug
-}
-</file>
-
-<file path="src/Spretigheter.js">
-import * as THREE from 'three'
-
-// ─────────────────────────────────────────────────────────────
-// Spretigheter – dekaler som smutsar ner rummet. En dekal = platt,
-// delvis genomskinlig quad med canvas-textur, lagd OVANPÅ en yta.
-// Slumpas EN gång vid bygget (fast palett, varierad form).
-// ─────────────────────────────────────────────────────────────
-
-const rand = (a, b) => a + Math.random() * (b - a)
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
-
-// Delad kärna: genomskinlig canvas + anroparens ritning → dekalmaterial.
-function decalMaterial(px, py, draw) {
-  const canvas = document.createElement('canvas')
-  canvas.width = px
-  canvas.height = py
-  const ctx = canvas.getContext('2d')
-  // Vi fyller INTE bakgrunden – canvas är genomskinlig från start,
-  // så bara strecken syns (alfa-silhuett, som Rug.js).
-  draw(ctx, px, py)
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-
-  return new THREE.MeshStandardMaterial({
-    map: tex,
-    transparent: true,       // släpp igenom de genomskinliga delarna
-    depthWrite: false,       // dekaler skriver inte djup (som glaset)
-    roughness: 0.9,
-    polygonOffset: true,     // knuffa mot kameran i djuptestet...
-    polygonOffsetFactor: -2, // ...så ytan under inte blinkar igenom
-    polygonOffsetUnits: -2,
-  })
-}
-
-// GOLVDEKAL: fällt platt, slumpvridet, nudgat strax över golvet.
-function floorDecal(width, height, material) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material)
-  mesh.rotation.x = -Math.PI / 2
-  mesh.rotation.z = rand(0, Math.PI * 2) // varje fläck åt sitt håll
-  mesh.position.y = 0.006 // strax över bart golv (mattor 0.008, kakel 0.02)
-  return mesh
-}
-
-// VÄGGDEKAL: stående plan, vänt mot +z. Placeras nudgat + rotation.y.
-function wallDecal(width, height, material) {
-  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material)
-}
-
-// ── väggklotter: darriga pennstreck + ibland en smiley eller spiral ──
-export function createWallScribble({ width = 0.6, height = 0.5 } = {}) {
-  const inks = ['#1f3a8a', '#222222', '#8a2f2f'] // blå, svart, urblekt röd
-  const material = decalMaterial(256, 220, (ctx, w, h) => {
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-
-    // 2–4 klottrade "textrader"
-    const lines = 2 + Math.floor(rand(0, 3))
-    for (let i = 0; i < lines; i++) {
-      ctx.strokeStyle = pick(inks)
-      ctx.globalAlpha = rand(0.55, 0.85)
-      ctx.lineWidth = rand(2, 4)
-      const y = 40 + i * rand(28, 42)
-      let x = 24
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      while (x < w - 30) {
-        x += rand(14, 26)
-        ctx.lineTo(x, y + rand(-8, 8)) // darr = handskrift
-      }
-      ctx.stroke()
-    }
-
-    // en doodle ovanpå: smiley ELLER spiral
-    ctx.globalAlpha = rand(0.6, 0.85)
-    ctx.strokeStyle = pick(inks)
-    ctx.lineWidth = rand(3, 5)
-    if (Math.random() < 0.5) {
-      const cx = rand(60, w - 60), cy = rand(60, h - 60), r = rand(22, 34)
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke()
-      ctx.beginPath(); ctx.arc(cx - r * 0.4, cy - r * 0.3, 3, 0, Math.PI * 2); ctx.stroke()
-      ctx.beginPath(); ctx.arc(cx + r * 0.4, cy - r * 0.3, 3, 0, Math.PI * 2); ctx.stroke()
-      ctx.beginPath(); ctx.arc(cx, cy + r * 0.1, r * 0.55, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke()
-    } else {
-      const cx = rand(60, w - 60), cy = rand(60, h - 60)
-      ctx.beginPath()
-      for (let a = 0; a < Math.PI * 6; a += 0.2) {
-        const rr = a * rand(2.2, 3.2)
-        const px = cx + Math.cos(a) * rr
-        const py = cy + Math.sin(a) * rr
-        a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)
-      }
-      ctx.stroke()
-    }
-    ctx.globalAlpha = 1
-  })
-
-  return wallDecal(width, height, material)
-}
-
-// ── golvfläck: kaffe-ring eller urblekt vattenfläck ──
-export function createFloorStain({ size = 0.5 } = {}) {
-  const isCoffee = Math.random() < 0.6
-  const material = decalMaterial(256, 256, (ctx, w) => {
-    const cx = w / 2, cy = w / 2
-
-    // oregelbunden blöt fläck: en darrig fylld kurva
-    ctx.fillStyle = isCoffee ? '#5b3a1e' : '#6b7075'
-    ctx.globalAlpha = rand(0.18, 0.30)
-    const blobR = rand(70, 95)
-    ctx.beginPath()
-    for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 9) {
-      const rr = blobR * rand(0.75, 1.1)
-      const px = cx + Math.cos(a) * rr
-      const py = cy + Math.sin(a) * rr
-      a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)
-    }
-    ctx.closePath()
-    ctx.fill()
-
-    // mörk torkkant – bara kaffe
-    if (isCoffee) {
-      ctx.globalAlpha = rand(0.35, 0.5)
-      ctx.strokeStyle = '#3f2712'
-      ctx.lineWidth = rand(4, 7)
-      ctx.beginPath()
-      ctx.ellipse(cx, cy, blobR * 0.85, blobR * 0.8, rand(0, 1), 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    ctx.globalAlpha = 1
-  })
-
-  return floorDecal(size, size, material)
 }
 </file>
 
@@ -983,6 +995,48 @@ export function floorMaterial(baseColor = '#5c5f63', seamColor = '#3f4347') {
 }
 </file>
 
+<file path="src/WasteBasket.js">
+import * as THREE from 'three'
+
+// Papperskorg – muggens ihålighets-recept i kontorsformat:
+// öppna rör ytter+inner, cirkelbotten, ringkant över glipan.
+// Konisk (vidare upptill) för att läsas som korg, inte hink.
+export function createWastebasket({ height = 0.35, color = 0x3a3d42 } = {}) {
+  const basket = new THREE.Group()
+  const s = height / 0.35
+
+  const rTop = 0.17 * s, rBot = 0.125 * s // kontorsformat: öppning ~34 cm
+  const wall = 0.008 * s
+  const mat = new THREE.MeshStandardMaterial({
+    color, roughness: 0.5, metalness: 0.3,
+    side: THREE.DoubleSide, // öppna rör ses från BÅDA håll – som muggen
+  })
+
+  const outer = new THREE.Mesh(
+    new THREE.CylinderGeometry(rTop, rBot, height, 20, 1, true), mat)
+  outer.position.y = height / 2
+  basket.add(outer)
+
+  const inner = new THREE.Mesh(
+    new THREE.CylinderGeometry(rTop - wall, rBot - wall, height, 20, 1, true), mat)
+  inner.position.y = height / 2 + 0.01 * s // botten lite upphöjd invändigt
+  basket.add(inner)
+
+  const bottom = new THREE.Mesh(new THREE.CircleGeometry(rBot - wall, 20), mat)
+  bottom.rotation.x = -Math.PI / 2
+  bottom.position.y = 0.02 * s
+  basket.add(bottom)
+
+  const rim = new THREE.Mesh(new THREE.RingGeometry(rTop - wall, rTop, 20), mat)
+  rim.rotation.x = -Math.PI / 2
+  rim.position.y = height
+  basket.add(rim)
+
+  basket.traverse((o) => { if (o.isMesh) o.castShadow = true })
+  return basket
+}
+</file>
+
 <file path=".gitignore">
 # Logs
 logs
@@ -1030,347 +1084,100 @@ dist-ssr
 }
 </file>
 
-<file path="src/Desk.js">
+<file path="src/Chair.js">
 import * as THREE from 'three'
-export function createDesk({ monitor = true } = {}) {
-  const desk = new THREE.Group()
-  const wood  = new THREE.MeshStandardMaterial({ color: 0x6b4f3a })
-  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3a3a })
 
-  const topW = 1.6, topD = 0.8, topH = 0.05, legH = 0.72
+// Enkel stol (mat-/besöksstol). height = TOTALHÖJD golv→ryggstödets topp.
+// Default 0.95 = gamla utseendet. Sitsen hamnar på ~47 % av totalen.
+export function createChair({
+  height = 0.95,
+  color = 0x6b4f3a,      // stommen (trä)
+  seatColor = 0x2e3338,  // sits/rygg (dyna)
+} = {}) {
+  const chair = new THREE.Group()
+  const s = height / 0.95
 
-  // bordsskiva
-  const top = new THREE.Mesh(new THREE.BoxGeometry(topW, topH, topD), wood)
-  top.position.y = legH + topH / 2
-  top.castShadow = true
-  desk.add(top)
+  const wood = new THREE.MeshStandardMaterial({ color, roughness: 0.7 })
+  const pad  = new THREE.MeshStandardMaterial({ color: seatColor, roughness: 0.9 })
 
-  // fyra ben
-  const legGeo = new THREE.BoxGeometry(0.06, legH, 0.06)
-  const inset = 0.08
+  const seatH = 0.45 * s
+  const seatW = 0.45 * s
+  const seatT = 0.05 * s
+
+  // sits + smalare framkantsfas (avfasningen: liten låda under framkanten)
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(seatW, seatT, seatW), pad)
+  seat.position.y = seatH
+  chair.add(seat)
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(seatW * 0.92, seatT * 0.6, 0.04 * s), wood)
+  lip.position.set(0, seatH - seatT * 0.7, seatW / 2 - 0.02 * s)
+  chair.add(lip)
+
+  // ryggstöd: LUTAR bakåt några grader – pivotgreppet i miniatyr
+  const backH = height - seatH
+  const back = new THREE.Mesh(new THREE.BoxGeometry(seatW, backH, 0.05 * s), pad)
+  back.position.set(0, seatH + backH / 2, -seatW / 2 + 0.025 * s)
+  back.rotation.x = -0.08 // små bakåtlutningen som gör "stol" av "låda"
+  chair.add(back)
+
+  // ben, lätt utställda nedtill (rotation), + tvärslåar
+  const legGeo = new THREE.BoxGeometry(0.05 * s, seatH, 0.05 * s)
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const leg = new THREE.Mesh(legGeo, metal)
-      leg.position.set(sx * (topW / 2 - inset), legH / 2, sz * (topD / 2 - inset))
-      desk.add(leg)
+      const leg = new THREE.Mesh(legGeo, wood)
+      leg.position.set(sx * 0.185 * s, seatH / 2, sz * 0.185 * s)
+      leg.rotation.z = sx * -0.04
+      leg.rotation.x = sz * 0.04
+      chair.add(leg)
     }
   }
-
-  // en skärm för lite kontorskänsla
-  if (monitor) {
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.04), metal)
-    screen.position.set(0, legH + topH + 0.16, 0.15)
-    desk.add(screen)
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.05), metal)
-    stand.position.set(0, legH + topH + 0.04, 0.15)
-    desk.add(stand)
+  for (const sz of [-1, 1]) { // tvärslåar mellan benparen
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.34 * s, 0.03 * s, 0.03 * s), wood)
+    rail.position.set(0, seatH * 0.35, sz * 0.185 * s)
+    chair.add(rail)
   }
 
-  return desk
+  chair.traverse((o) => { if (o.isMesh) o.castShadow = true })
+  return chair
 }
 </file>
 
-<file path="src/Plant.js">
+<file path="src/Mirror.js">
 import * as THREE from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 
-// ── delad hjälpare: kruka + jord, används av både planta och blomma ──
-function makePot({ radiusTop = 0.18, radiusBottom = 0.13, height = 0.3, color = 0xb5651d } = {}) {
-  const group = new THREE.Group()
-  const pot = new THREE.Mesh(
-    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 16),
-    new THREE.MeshStandardMaterial({ color })
-  )
-  pot.position.y = height / 2
-  group.add(pot)
-
-  const soil = new THREE.Mesh(
-    new THREE.CylinderGeometry(radiusTop * 0.89, radiusTop * 0.89, 0.04, 16),
-    new THREE.MeshStandardMaterial({ color: 0x3b2a1a })
-  )
-  soil.position.y = height
-  group.add(soil)
-
-  group.userData.soilY = height + 0.02 // "kontrakt": här börjar det som växer
-  return group
-}
-
-function shadowify(group) {
-  group.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
-  return group
-}
-
-// ── den befintliga kontorsplantan – samma utseende som förut ──
-export function createPlant() {
-  const plant = new THREE.Group()
-  plant.add(makePot())
-
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f7d3a })
-  for (const [x, y, z, r] of [
-    [0, 0.55, 0, 0.22], [0.12, 0.7, 0.05, 0.18],
-    [-0.1, 0.72, -0.06, 0.16], [0.02, 0.85, 0.02, 0.14],
-  ]) {
-    const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), leafMat)
-    leaf.position.set(x, y, z)
-    plant.add(leaf)
-  }
-
-  return shadowify(plant)
-}
-
-// ─────────────────────────────────────────────────────────────
-// Blomma i kruka. height = stjälkens längd över jorden.
-// ─────────────────────────────────────────────────────────────
-export function createFlower({
-  height = 0.55,
-  petalCount = 8,
-  petalColor = 0xd85f8c,
-  centerColor = 0xf1c40f,
-  stemColor = 0x3f7d3a,
-  potColor = 0xb5651d,
-  leafCount = 2,
+// Väggspegel med ram. Board-konventionen: byggs i XY-planet, ytan mot +z,
+// baksidan vid origo. width/height = YTTERMÅTT inklusive ram.
+export function createMirror({
+  width = 0.7,
+  height = 0.9,
+  frameColor = 0x3a3a3a,
+  frame = true, // false = naken glasyta (gamla utseendet)
 } = {}) {
-  const flower = new THREE.Group()
-  const s = height / 0.55 // skalfaktor: blomhuvud och blad följer stjälkens längd
+  const mirror = new THREE.Group()
+  const frameT = 0.05 // ramens bredd
 
-  const pot = makePot({ radiusTop: 0.12, radiusBottom: 0.09, height: 0.2, color: potColor })
-  flower.add(pot)
-  const baseY = pot.userData.soilY
+  const glassW = frame ? width - frameT * 2 : width
+  const glassH = frame ? height - frameT * 2 : height
 
-  const stemMat = new THREE.MeshStandardMaterial({ color: stemColor, roughness: 0.7 })
+  const reflector = new Reflector(new THREE.PlaneGeometry(glassW, glassH), {
+    color: 0x8a929c,
+    textureWidth: 1024,
+    textureHeight: 1024,
+  })
+  reflector.position.z = 0.022 // strax framför ramens framsida
+  mirror.add(reflector)
 
-  // stjälk – aningen tjockare nertill, som riktiga stjälkar
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.008 * s, 0.012 * s, height, 8), stemMat)
-  stem.position.y = baseY + height / 2
-  flower.add(stem)
-
-  // blad längs stjälken: sfärer som SKALAS till bladform (ellipsoider)
-  for (let i = 0; i < leafCount; i++) {
-    const frac = 0.3 + (i / Math.max(leafCount - 1, 1)) * 0.3 // 30–60 % upp
-    const ang = i * 2.4 // varvar runt stjälken, ~137° isär som riktiga blad
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.05 * s, 8, 6), stemMat)
-    leaf.scale.set(1.7, 0.3, 0.6) // sfär → platt avlångt blad
-    leaf.position.set(
-      Math.cos(ang) * 0.07 * s,
-      baseY + height * frac,
-      Math.sin(ang) * 0.07 * s
-    )
-    leaf.rotation.y = -ang     // peka ut från stjälken
-    leaf.rotation.z = 0.45     // vinklat uppåt
-    flower.add(leaf)
-  }
-
-  // blomhuvudets mitt: tillplattad sfär
-  const headY = baseY + height
-  const center = new THREE.Mesh(
-    new THREE.SphereGeometry(0.045 * s, 12, 10),
-    new THREE.MeshStandardMaterial({ color: centerColor, roughness: 0.9 })
-  )
-  center.scale.y = 0.5
-  center.position.y = headY
-  flower.add(center)
-
-  // kronblad: en pivot-grupp per blad, roterad runt mitten
-  const petalMat = new THREE.MeshStandardMaterial({ color: petalColor, roughness: 0.6 })
-  for (let i = 0; i < petalCount; i++) {
-    const pivot = new THREE.Group()
-    pivot.position.y = headY
-    pivot.rotation.y = (i / petalCount) * Math.PI * 2
-
-    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.055 * s, 8, 6), petalMat)
-    petal.scale.set(1.5, 0.22, 0.7)  // ellipsoid → kronblad
-    petal.position.x = 0.085 * s     // ut från mitten längs pivotens X-axel
-    petal.rotation.z = 0.3           // yttre kanten lyft → skålform
-    pivot.add(petal)
-    flower.add(pivot)
-  }
-
-  return shadowify(flower)
-}
-</file>
-
-<file path="src/Player.js">
-import * as THREE from 'three'
-
-function makeLimb(geometry, material, length) {
-  const pivot = new THREE.Group()
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.position.y = -length / 2  // toppen hamnar vid pivotens origo
-  pivot.add(mesh)
-  return pivot
-}
-
-export class Player extends THREE.Group {
-  constructor() {
-    super()
-
-    const skin  = new THREE.MeshStandardMaterial({ color: 0xe0b89a })
-    const shirt = new THREE.MeshStandardMaterial({ color: 0x3f6fa3 })
-    const pants = new THREE.MeshStandardMaterial({ color: 0x2e3338 })
-
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 20), skin)
-    head.position.y = 1.62
-    this.add(head)
-
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12), skin)
-    neck.position.y = 1.48
-    this.add(neck)
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.24), shirt)
-    torso.position.y = 1.15
-    this.add(torso)
-
-    // armar – pivot vid axeln
-    this.leftArm = makeLimb(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 10), shirt, 0.55)
-    this.leftArm.position.set(-0.28, 1.42, 0)
-    this.add(this.leftArm)
-
-    this.rightArm = makeLimb(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 10), shirt, 0.55)
-    this.rightArm.position.set(0.28, 1.42, 0)
-    this.add(this.rightArm)
-
-    // ben – pivot vid höften
-    this.leftLeg = makeLimb(new THREE.CylinderGeometry(0.09, 0.09, 0.85, 10), pants, 0.85)
-    this.leftLeg.position.set(-0.11, 0.85, 0)
-    this.add(this.leftLeg)
-
-    this.rightLeg = makeLimb(new THREE.CylinderGeometry(0.09, 0.09, 0.85, 10), pants, 0.85)
-    this.rightLeg.position.set(0.11, 0.85, 0)
-    this.add(this.rightLeg)
-
-    this.moveSpeed = 5
-    this.turnSpeed = 2.5
-    this.walkTime = 0
-
-    this.raycaster = new THREE.Raycaster()
-    this.collisionBuffer = 0.4
-
-    // alla kroppsdelar ska kasta skugga
-    // (castShadow gäller per mesh — att sätta det på gruppen gör ingenting)
-    this.traverse((obj) => {
-      if (obj.isMesh) obj.castShadow = true
+  if (frame) {
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: frameColor, metalness: 0.3, roughness: 0.5,
     })
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.04), frameMat)
+    backing.castShadow = true
+    mirror.add(backing)
   }
 
-isBlocked(direction, colliders) {
-  // vinkelrät riktning i golvplanet, så strålarna kan utgå från kroppens kanter
-  const perp = new THREE.Vector3(-direction.z, 0, direction.x)
-  const halfWidth = 0.35
-  const offsets = [-halfWidth, 0, halfWidth]
-
-  for (const offset of offsets) {
-    const origin = this.position.clone()
-    origin.y = 1.0
-    origin.addScaledVector(perp, offset)
-    this.raycaster.set(origin, direction)
-    const hits = this.raycaster.intersectObjects(colliders, true)
-    if (hits.length > 0 && hits[0].distance < this.collisionBuffer) {
-      return true
-    }
-  }
-  return false
+  return mirror
 }
-
-update(delta, keys, colliders) {
-  // svängning
-  if (keys['ArrowLeft'])  this.rotation.y += this.turnSpeed * delta
-  if (keys['ArrowRight']) this.rotation.y -= this.turnSpeed * delta
-
-  // tänkt förflyttning i världskoordinater
-  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.quaternion)
-  forward.y = 0
-  forward.normalize()
-
-  const move = new THREE.Vector3()
-  if (keys['ArrowUp'])   move.add(forward)
-  if (keys['ArrowDown']) move.sub(forward)
-
-  let moved = false
-  if (move.lengthSq() > 0) {
-    move.normalize().multiplyScalar(this.moveSpeed * delta)
-
-    // testa X- och Z-axeln var för sig → glid längs väggar
-    if (Math.abs(move.x) > 1e-4 &&
-        !this.isBlocked(new THREE.Vector3(Math.sign(move.x), 0, 0), colliders)) {
-      this.position.x += move.x
-      moved = true
-    }
-    if (Math.abs(move.z) > 1e-4 &&
-        !this.isBlocked(new THREE.Vector3(0, 0, Math.sign(move.z)), colliders)) {
-      this.position.z += move.z
-      moved = true
-    }
-  }
-
-  // gång-animation
-  if (moved) {
-    this.walkTime += delta * 8
-    const swing = Math.sin(this.walkTime) * 0.5
-    this.leftLeg.rotation.x  = swing
-    this.rightLeg.rotation.x = -swing
-    this.leftArm.rotation.x  = -swing
-    this.rightArm.rotation.x = swing
-  } else {
-    this.leftLeg.rotation.x  *= 0.8
-    this.rightLeg.rotation.x *= 0.8
-    this.leftArm.rotation.x  *= 0.8
-    this.rightArm.rotation.x *= 0.8
-  }
-}
-}
-</file>
-
-<file path="src/preview.js">
-import './style.css'
-import * as THREE from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { createMug } from './DrinkingVessel.js'
-
-// minimal scen – bara för att titta på en sak i taget
-const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x2a2a30)
-
-const camera = new THREE.PerspectiveCamera(
-  50, window.innerWidth / window.innerHeight, 0.1, 100
-)
-camera.position.set(1.5, 1.5, 2.5)
-
-const renderer = new THREE.WebGLRenderer({ antialias: true })
-renderer.setSize(window.innerWidth, window.innerHeight)
-renderer.setPixelRatio(window.devicePixelRatio)
-document.body.appendChild(renderer.domElement)
-
-// ljus så geometrin syns oavsett om lampans egen lampa är tänd
-scene.add(new THREE.AmbientLight(0xffffff, 0.6))
-const dir = new THREE.DirectionalLight(0xffffff, 1)
-dir.position.set(3, 5, 4)
-scene.add(dir)
-
-// rutnät + axlar: lampan svävar inte, och man ser skala och riktning
-scene.add(new THREE.GridHelper(6, 12))   // 6 m brett, 12 rutor → 0,5 m per ruta
-scene.add(new THREE.AxesHelper(0.5))     // röd = x, grön = y, blå = z
-
-// själva objektet vi vill granska
-const mug = createMug()
-scene.add(mug)
-
-// muskontroll: dra för att rotera, scrolla för att zooma
-const controls = new OrbitControls(camera, renderer.domElement)
-controls.target.set(0, 0.5, 0) // sikta ungefär på lampans mitt
-controls.update()
-
-function animate() {
-  requestAnimationFrame(animate)
-  controls.update()
-  renderer.render(scene, camera)
-}
-animate()
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight
-  camera.updateProjectionMatrix()
-  renderer.setSize(window.innerWidth, window.innerHeight)
-})
 </file>
 
 <file path="src/style.css">
@@ -2009,6 +1816,1773 @@ export function createBathShelf({ width = 0.6 } = {}) {
     <script type="module" src="src/main.js"></script>
   </body>
 </html>
+</file>
+
+<file path="src/Corridor.js">
+import * as THREE from 'three'
+import { createSurveillanceCamera } from './Appliance.js'
+import { createBulletinBoard } from './Board.js'
+
+// Korridoren. OBS: origo = VÄRLDENS origo (placeras 0,0,0 i main.js),
+// eftersom korridorens väggar redan ligger i världskoordinater.
+export function createCorridor() {
+  const corridor = new THREE.Group()
+
+  // kamera på norra gaveln i östra benet, blickar söderut längs korridoren
+  const camera = createSurveillanceCamera()
+  camera.position.set(7, 2.55, -7.89) // väggen vänd mot +z → ingen rotation
+  corridor.add(camera)
+
+  // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
+  const board = createBulletinBoard()
+  board.position.set(6.11, 1.45, 2.5)
+  board.rotation.y = Math.PI / 2 // vänd ut i korridoren (+x)
+  corridor.add(board)
+
+  return corridor
+}
+</file>
+
+<file path="src/Door.js">
+import * as THREE from 'three'
+
+function wcSignMaterial() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#dfe2e5'
+  ctx.fillRect(0, 0, 128, 128)
+  ctx.fillStyle = '#33343a'
+  // herr: huvud, kropp, ben
+  ctx.beginPath(); ctx.arc(40, 30, 10, 0, Math.PI * 2); ctx.fill()
+  ctx.fillRect(30, 44, 20, 34)
+  ctx.fillRect(31, 80, 7, 26)
+  ctx.fillRect(42, 80, 7, 26)
+  // dam: huvud, klänning (triangel), ben
+  ctx.beginPath(); ctx.arc(88, 30, 10, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(88, 44); ctx.lineTo(70, 82); ctx.lineTo(106, 82)
+  ctx.closePath(); ctx.fill()
+  ctx.fillRect(80, 82, 6, 24)
+  ctx.fillRect(92, 82, 6, 24)
+  // skiljelinje
+  ctx.fillRect(62, 24, 3, 82)
+  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+}
+
+// Dörr. Origo = GÅNGJÄRNSLINJEN vid golvet; bladet sträcker sig
+// längs lokala +X. Placera gruppen där gångjärnet ska sitta och
+// rotera så bladet spänner över öppningen. sign: 'wc' ger toalettskylt.
+export function createDoor({
+  width = 0.88, height = 2.05, thickness = 0.045,
+  color = 0xf0efe9, sign = null, ajar = 0.3,
+} = {}) {
+  const door = new THREE.Group()
+
+  const hinge = new THREE.Group()
+  door.add(hinge)
+
+  const leafMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), leafMat)
+  leaf.position.set(width / 2, height / 2, 0)
+  hinge.add(leaf)
+
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  for (const dz of [1, -1]) { // handtag på båda sidor
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8), steel)
+    handle.rotation.z = Math.PI / 2
+    handle.position.set(width - 0.1, 1.0, dz * (thickness / 2 + 0.02))
+    hinge.add(handle)
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), steel)
+    mount.rotation.x = Math.PI / 2
+    mount.position.set(width - 0.15, 1.0, dz * (thickness / 2 + 0.012))
+    hinge.add(mount)
+  }
+
+  if (sign === 'wc') {
+    const signMat = wcSignMaterial()
+    for (const dz of [1, -1]) {
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), signMat)
+      plate.position.set(width / 2, 1.6, dz * (thickness / 2 + 0.002))
+      plate.rotation.y = dz === 1 ? 0 : Math.PI
+      hinge.add(plate)
+    }
+  }
+
+// ── dörrens tillstånd och rörelse ──
+  const OPEN_ANGLE = -1.9 // nästan rakt upp mot väggen (negativ = inåt, som ajar)
+  let targetAngle = ajar  // börjar på glänt
+  hinge.rotation.y = ajar
+
+  door.userData = {
+    hinge,
+    isOpen: ajar !== 0,
+    label: 'Dörr',
+    onInteract: () => {
+      door.userData.isOpen = !door.userData.isOpen
+      targetAngle = door.userData.isOpen ? OPEN_ANGLE : 0
+      door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
+    },
+  }
+  door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
+
+  // animation: exponentiell dämpning mot målet (kamerazoomens formel)
+  leaf.onBeforeRender = () => {
+    const diff = targetAngle - hinge.rotation.y
+    if (Math.abs(diff) > 0.0005) {
+      hinge.rotation.y += diff * 0.1
+    }
+  }
+
+  door.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
+  return door
+}
+</file>
+
+<file path="src/GlassWall.js">
+import * as THREE from 'three'
+
+// Glasvägg/partition. Byggs längs sin lokala X-axel, centrerad i
+// origo, golvet vid y=0. Rotera vid placering om den ska löpa annan väg.
+// doorWidth: 0 ger en HEL vägg utan dörr.
+// Dörren är INTERAKTIV (Door.js-mönstret): rummet registrerar
+// wall.userData.door som interactable.
+export function createGlassWall({
+  width      = 4,
+  height     = 3,
+  doorWidth  = 1.4,
+  frameColor = 0x2b2b2b,
+  ajar       = -0.5, // startvinkel; 0 = stängd
+} = {}) {
+  const wall = new THREE.Group()
+
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: frameColor, metalness: 0.3, roughness: 0.6,
+  })
+
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0xaad4e5,
+    transparent: true,
+    opacity: 0.22,
+    roughness: 0.05,
+    metalness: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+
+  const t     = 0.06   // ramens djup (z-tjocklek)
+  const railH = 0.06   // höjd på golv-/taklist
+  const postW = 0.06   // bredd på lodposter
+  const doorH = 2.2
+  const halfW = width / 2
+  const halfD = doorWidth / 2
+
+  const addBox = (w, h, x, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), frameMat)
+    m.position.set(x, y, 0)
+    wall.add(m)
+  }
+  const addGlass = (w, h, x, y) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), glassMat)
+    m.position.set(x, y, 0)
+    wall.add(m)
+  }
+  const addPost = (x) => addBox(postW, height, x, height / 2)
+
+  // golv- och taklist över hela bredden + ändposter
+  addBox(width, railH, 0, railH / 2)
+  addBox(width, railH, 0, height - railH / 2)
+  addPost(-halfW); addPost(halfW)
+
+  // glaspartier indelade i rutor (~1,6 m)
+  const glassBottom = railH
+  const panelH = height - 2 * railH
+
+  const fillSection = (from, to) => {
+    const span = to - from
+    const panels = Math.max(1, Math.round(span / 1.6))
+    const panelW = span / panels
+    for (let i = 0; i < panels; i++) {
+      const x = from + panelW * (i + 0.5)
+      addGlass(panelW - postW, panelH, x, glassBottom + panelH / 2)
+      if (i > 0) addPost(from + panelW * i)
+    }
+  }
+
+  if (doorWidth > 0) {
+    // dörrposter, glas på var sida, transom och dörrblad
+    addPost(-halfD); addPost(halfD)
+    fillSection(-halfW, -halfD)
+    fillSection(halfD, halfW)
+
+    const transomH = (height - railH) - doorH
+    if (transomH > 0) addGlass(doorWidth, transomH, 0, doorH + transomH / 2)
+    addBox(doorWidth, railH, 0, doorH)
+
+    const hinge = new THREE.Group()
+    hinge.position.set(-halfD + postW / 2, 0, 0)
+    wall.add(hinge)
+
+    const leafW = doorWidth - postW
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH - 0.04, 0.02), glassMat)
+    leaf.position.set(leafW / 2, (doorH - 0.04) / 2, 0)
+    hinge.add(leaf)
+
+    const handle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 0.2, 8), frameMat
+    )
+    handle.position.set(leafW - 0.08, doorH / 2, 0.04)
+    hinge.add(handle)
+
+    // ── interaktion: Door.js-mönstret rakt av ──
+    // Kontraktet sitter på HINGEN, inte väggen: rummet registrerar
+    // wall.userData.door → prompt bara när man siktar på själva dörren.
+    const OPEN_ANGLE = -1.9
+    let targetAngle = ajar
+    hinge.rotation.y = ajar
+
+    hinge.userData = {
+      isOpen: ajar !== 0,
+      onInteract: () => {
+        hinge.userData.isOpen = !hinge.userData.isOpen
+        targetAngle = hinge.userData.isOpen ? OPEN_ANGLE : 0
+        hinge.userData.label = hinge.userData.isOpen ? 'Stäng glasdörren' : 'Öppna glasdörren'
+      },
+    }
+    hinge.userData.label = hinge.userData.isOpen ? 'Stäng glasdörren' : 'Öppna glasdörren'
+
+    // dämpad rörelse mot målet (samma formel som Door.js/kamerazoomen)
+    leaf.onBeforeRender = () => {
+      const diff = targetAngle - hinge.rotation.y
+      if (Math.abs(diff) > 0.0005) {
+        hinge.rotation.y += diff * 0.1
+      }
+    }
+
+    wall.userData.door = hinge
+  } else {
+    // ingen dörr: fyll hela spannet med glasrutor
+    fillSection(-halfW, halfW)
+  }
+
+  return wall
+}
+</file>
+
+<file path="src/Lamp.js">
+import * as THREE from 'three'
+
+export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } = {}) {
+  const lamp = new THREE.Group()
+  const frameMat = new THREE.MeshStandardMaterial({ color })
+
+  const baseH  = 0.04
+  const shadeH = 0.22
+  const bulbR  = 0.07
+
+  const shadeBottom = height - shadeH
+  const bulbY       = shadeBottom + 0.04
+  const stemBottom  = baseH
+  const stemTop     = bulbY
+  const stemH       = stemTop - stemBottom
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, baseH, 16), frameMat)
+  base.position.y = baseH / 2
+  lamp.add(base)
+
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, stemH, 16), frameMat)
+  stem.position.y = stemBottom + stemH / 2
+  lamp.add(stem)
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(bulbR, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffe0b0, emissiveIntensity: 1 })
+  )
+  bulb.position.y = bulbY
+  lamp.add(bulb)
+
+  const shade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.20, shadeH, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide })
+  )
+  shade.position.y = shadeBottom + shadeH / 2
+  lamp.add(shade)
+
+  // SpotLight: en ljuskon som pekar rakt ner, och som kastar skugga
+  // (color, intensity, distance, angle, penumbra, decay)
+  const light = new THREE.SpotLight(0xffe0b0, intensity, 6, Math.PI / 4, 0.4, 2)
+  light.position.y = bulbY
+  light.target.position.y = 0      // riktas mot golvet → lyser nedåt
+  light.castShadow = true
+  light.shadow.mapSize.set(1024, 1024) // skärpa på skuggan
+  light.shadow.bias = -0.0005          // motar bort "skugg-akne" (flimrande ränder)
+  lamp.add(light)
+  lamp.add(light.target)           // målet måste också ligga i scenen
+
+  // userData-kontraktet: exponera det rummet behöver kunna styra.
+  // light = själva ljuskällan, bulb = den glödande sfären (så att
+  // "glödtråden" kan slockna visuellt när ljuset släcks).
+  lamp.userData = { light, bulb }
+
+  return lamp
+}
+
+// ─────────────────────────────────────────────────────────────
+// Vägglampett. VÄGGOBJEKT: origo i baksidans mitt, växer ut i +z.
+// Skärmen är en öppen halvöppen kon; ljuset är skugglöst (billigt).
+// ─────────────────────────────────────────────────────────────
+export function createWallLamp({ color = 0x2b2b30, intensity = 5 } = {}) {
+  const lamp = new THREE.Group()
+  const metal = new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.4 })
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.02), metal)
+  plate.position.z = 0.01
+  lamp.add(plate)
+
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 8), metal)
+  arm.rotation.x = Math.PI / 2
+  arm.position.z = 0.09
+  lamp.add(arm)
+
+  // skärm: öppen kon (openEnded) med mynningen nedåt
+  const shade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.08, 0.1, 14, 1, true),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide })
+  )
+  shade.position.set(0, -0.02, 0.17)
+  lamp.add(shade)
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.028, 10, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0xfff6e0, emissive: 0xffe9b8, emissiveIntensity: 1.2 })
+  )
+  bulb.position.set(0, -0.05, 0.17)
+  lamp.add(bulb)
+
+  // riktigt ljus – men UTAN skuggor (ljusbudget-regeln)
+  const light = new THREE.SpotLight(0xffe9c8, intensity, 5, Math.PI / 3, 0.6, 1.5)
+  light.position.set(0, -0.04, 0.17)
+  light.castShadow = false
+  lamp.add(light)
+  const target = new THREE.Object3D()
+  target.position.set(0, -1.5, 0.5) // nedåt och lätt ut från väggen (mot handfatet)
+  lamp.add(target)
+  light.target = target
+
+  lamp.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
+
+  // userData-kontraktet: exponera det rummet behöver kunna styra.
+  // light = själva ljuskällan, bulb = den glödande sfären (så att
+  // "glödtråden" kan slockna visuellt när ljuset släcks).
+  lamp.userData = { light, bulb }
+
+  return lamp
+}
+</file>
+
+<file path="src/Plant.js">
+import * as THREE from 'three'
+
+// ── delad hjälpare: kruka + jord, används av både planta och blomma ──
+function makePot({ radiusTop = 0.18, radiusBottom = 0.13, height = 0.3, color = 0xb5651d } = {}) {
+  const group = new THREE.Group()
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 16),
+    new THREE.MeshStandardMaterial({ color })
+  )
+  pot.position.y = height / 2
+  group.add(pot)
+
+  const soil = new THREE.Mesh(
+    new THREE.CylinderGeometry(radiusTop * 0.89, radiusTop * 0.89, 0.04, 16),
+    new THREE.MeshStandardMaterial({ color: 0x3b2a1a })
+  )
+  soil.position.y = height
+  group.add(soil)
+
+  group.userData.soilY = height + 0.02 // "kontrakt": här börjar det som växer
+  return group
+}
+
+function shadowify(group) {
+  group.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
+  return group
+}
+
+// ── kontorsplanta: bladverk på stjälkar ur en kruka ──
+// height = växtens höjd över jorden (Flower-konventionen).
+// Default ≈ gamla utseendets höjd → befintliga anrop ser likvärdiga ut.
+export function createPlant({
+  height = 0.75,
+  leafCount = 9,
+  leafColor = 0x3f7d3a,
+  potColor = 0xb5651d,
+} = {}) {
+  const plant = new THREE.Group()
+  const s = height / 0.75 // skalfaktor: kruka och blad följer växtens storlek
+
+  const pot = makePot({
+    radiusTop: 0.18 * s, radiusBottom: 0.13 * s, height: 0.3 * s, color: potColor,
+  })
+  plant.add(pot)
+  const baseY = pot.userData.soilY
+
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2e5c2a, roughness: 0.8 })
+  const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.7 })
+
+  // varje "blad" = pivot vid jorden + lutande stjälk + ellipsoidblad i toppen.
+  // Pivoten gör att stjälk och blad lutar SOM EN ENHET ut från mitten.
+  for (let i = 0; i < leafCount; i++) {
+    const ang = i * 2.4 + Math.random() * 0.3        // 137°-varvet + lite oreda
+    const frac = 0.55 + Math.random() * 0.45          // stjälkens längd: 55–100 % av height
+    const stemLen = height * frac
+    const lean = 0.18 + (1 - frac) * 0.5              // korta stjälkar lutar mer utåt
+
+    const pivot = new THREE.Group()
+    pivot.position.y = baseY
+    pivot.rotation.y = -ang
+    pivot.rotation.z = lean
+
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.006 * s, 0.011 * s, stemLen, 6), stemMat)
+    stem.position.y = stemLen / 2
+    pivot.add(stem)
+
+    // bladet: ellipsoiden från Flower, men störst och hängande i toppen
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.085 * s, 8, 6), leafMat)
+    leaf.scale.set(2.1, 0.25, 0.75)
+    leaf.position.set(0.1 * s, stemLen, 0)
+    leaf.rotation.z = -0.5 + Math.random() * 0.25 // hänger nedåt, olika mycket
+    pivot.add(leaf)
+
+    plant.add(pivot) // ← raden jag tappade: utan den är hela enheten föräldralös
+  }
+
+  return shadowify(plant)
+}
+
+// ─────────────────────────────────────────────────────────────
+// Blomma i kruka. height = stjälkens längd över jorden.
+// ─────────────────────────────────────────────────────────────
+export function createFlower({
+  height = 0.55,
+  petalCount = 8,
+  petalColor = 0xd85f8c,
+  centerColor = 0xf1c40f,
+  stemColor = 0x3f7d3a,
+  potColor = 0xb5651d,
+  leafCount = 2,
+} = {}) {
+  const flower = new THREE.Group()
+  const s = height / 0.55 // skalfaktor: blomhuvud och blad följer stjälkens längd
+
+  const pot = makePot({ radiusTop: 0.12, radiusBottom: 0.09, height: 0.2, color: potColor })
+  flower.add(pot)
+  const baseY = pot.userData.soilY
+
+  const stemMat = new THREE.MeshStandardMaterial({ color: stemColor, roughness: 0.7 })
+
+  // stjälk – aningen tjockare nertill, som riktiga stjälkar
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008 * s, 0.012 * s, height, 8), stemMat)
+  stem.position.y = baseY + height / 2
+  flower.add(stem)
+
+  // blad längs stjälken: sfärer som SKALAS till bladform (ellipsoider)
+  for (let i = 0; i < leafCount; i++) {
+    const frac = 0.3 + (i / Math.max(leafCount - 1, 1)) * 0.3 // 30–60 % upp
+    const ang = i * 2.4 // varvar runt stjälken, ~137° isär som riktiga blad
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.05 * s, 8, 6), stemMat)
+    leaf.scale.set(1.7, 0.3, 0.6) // sfär → platt avlångt blad
+    leaf.position.set(
+      Math.cos(ang) * 0.07 * s,
+      baseY + height * frac,
+      Math.sin(ang) * 0.07 * s
+    )
+    leaf.rotation.y = -ang     // peka ut från stjälken
+    leaf.rotation.z = 0.45     // vinklat uppåt
+    flower.add(leaf)
+  }
+
+  // blomhuvudets mitt: tillplattad sfär
+  const headY = baseY + height
+  const center = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045 * s, 12, 10),
+    new THREE.MeshStandardMaterial({ color: centerColor, roughness: 0.9 })
+  )
+  center.scale.y = 0.5
+  center.position.y = headY
+  flower.add(center)
+
+  // kronblad: en pivot-grupp per blad, roterad runt mitten
+  const petalMat = new THREE.MeshStandardMaterial({ color: petalColor, roughness: 0.6 })
+  for (let i = 0; i < petalCount; i++) {
+    const pivot = new THREE.Group()
+    pivot.position.y = headY
+    pivot.rotation.y = (i / petalCount) * Math.PI * 2
+
+    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.055 * s, 8, 6), petalMat)
+    petal.scale.set(1.5, 0.22, 0.7)  // ellipsoid → kronblad
+    petal.position.x = 0.085 * s     // ut från mitten längs pivotens X-axel
+    petal.rotation.z = 0.3           // yttre kanten lyft → skålform
+    pivot.add(petal)
+    flower.add(pivot)
+  }
+
+  return shadowify(flower)
+}
+</file>
+
+<file path="src/Player.js">
+import * as THREE from 'three'
+
+function makeLimb(geometry, material, length) {
+  const pivot = new THREE.Group()
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.position.y = -length / 2  // toppen hamnar vid pivotens origo
+  pivot.add(mesh)
+  return pivot
+}
+
+export class Player extends THREE.Group {
+  constructor() {
+    super()
+
+    const skin  = new THREE.MeshStandardMaterial({ color: 0xe0b89a })
+    const shirt = new THREE.MeshStandardMaterial({ color: 0x3f6fa3 })
+    const pants = new THREE.MeshStandardMaterial({ color: 0x2e3338 })
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 20), skin)
+    head.position.y = 1.62
+    this.add(head)
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12), skin)
+    neck.position.y = 1.48
+    this.add(neck)
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.24), shirt)
+    torso.position.y = 1.15
+    this.add(torso)
+
+    // armar – pivot vid axeln
+    this.leftArm = makeLimb(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 10), shirt, 0.55)
+    this.leftArm.position.set(-0.28, 1.42, 0)
+    this.add(this.leftArm)
+
+    this.rightArm = makeLimb(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 10), shirt, 0.55)
+    this.rightArm.position.set(0.28, 1.42, 0)
+    this.add(this.rightArm)
+
+    // ben – pivot vid höften
+    this.leftLeg = makeLimb(new THREE.CylinderGeometry(0.09, 0.09, 0.85, 10), pants, 0.85)
+    this.leftLeg.position.set(-0.11, 0.85, 0)
+    this.add(this.leftLeg)
+
+    this.rightLeg = makeLimb(new THREE.CylinderGeometry(0.09, 0.09, 0.85, 10), pants, 0.85)
+    this.rightLeg.position.set(0.11, 0.85, 0)
+    this.add(this.rightLeg)
+
+    this.moveSpeed = 5
+    this.turnSpeed = 2.5
+    this.walkTime = 0
+
+    this.raycaster = new THREE.Raycaster()
+    this.collisionBuffer = 0.4
+
+    // alla kroppsdelar ska kasta skugga
+    // (castShadow gäller per mesh — att sätta det på gruppen gör ingenting)
+    this.traverse((obj) => {
+      if (obj.isMesh) obj.castShadow = true
+    })
+  }
+
+isBlocked(direction, colliders) {
+  // vinkelrät riktning i golvplanet, så strålarna kan utgå från kroppens kanter
+  const perp = new THREE.Vector3(-direction.z, 0, direction.x)
+  const halfWidth = 0.35
+  const offsets = [-halfWidth, 0, halfWidth]
+
+  // tre känselhöjder: knä (0.35) för låga möbler och stolssitsar,
+  // skivband (0.75) för bords-/skrivbordsskivor (0.72–0.9),
+  // bröst (1.0) för väggar och allt högt
+  const heights = [0.35, 0.75, 1.0]
+
+  for (const height of heights) {
+    for (const offset of offsets) {
+      const origin = this.position.clone()
+      origin.y = height
+      origin.addScaledVector(perp, offset)
+      this.raycaster.set(origin, direction)
+      const hits = this.raycaster.intersectObjects(colliders, true)
+      if (hits.length > 0 && hits[0].distance < this.collisionBuffer) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+update(delta, keys, colliders) {
+  // svängning
+  if (keys['ArrowLeft'])  this.rotation.y += this.turnSpeed * delta
+  if (keys['ArrowRight']) this.rotation.y -= this.turnSpeed * delta
+
+  // tänkt förflyttning i världskoordinater
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.quaternion)
+  forward.y = 0
+  forward.normalize()
+
+  const move = new THREE.Vector3()
+  if (keys['ArrowUp'])   move.add(forward)
+  if (keys['ArrowDown']) move.sub(forward)
+
+  let moved = false
+  if (move.lengthSq() > 0) {
+    move.normalize().multiplyScalar(this.moveSpeed * delta)
+
+    // testa X- och Z-axeln var för sig → glid längs väggar
+    if (Math.abs(move.x) > 1e-4 &&
+        !this.isBlocked(new THREE.Vector3(Math.sign(move.x), 0, 0), colliders)) {
+      this.position.x += move.x
+      moved = true
+    }
+    if (Math.abs(move.z) > 1e-4 &&
+        !this.isBlocked(new THREE.Vector3(0, 0, Math.sign(move.z)), colliders)) {
+      this.position.z += move.z
+      moved = true
+    }
+  }
+
+  // gång-animation
+  if (moved) {
+    this.walkTime += delta * 8
+    const swing = Math.sin(this.walkTime) * 0.5
+    this.leftLeg.rotation.x  = swing
+    this.rightLeg.rotation.x = -swing
+    this.leftArm.rotation.x  = -swing
+    this.rightArm.rotation.x = swing
+  } else {
+    this.leftLeg.rotation.x  *= 0.8
+    this.rightLeg.rotation.x *= 0.8
+    this.leftArm.rotation.x  *= 0.8
+    this.rightArm.rotation.x *= 0.8
+  }
+}
+}
+</file>
+
+<file path="src/Spretigheter.js">
+import * as THREE from 'three'
+
+// ─────────────────────────────────────────────────────────────
+// Spretigheter – dekaler som smutsar ner rummet. En dekal = platt,
+// delvis genomskinlig quad med canvas-textur, lagd OVANPÅ en yta.
+// Slumpas EN gång vid bygget (fast palett, varierad form).
+// ─────────────────────────────────────────────────────────────
+
+const rand = (a, b) => a + Math.random() * (b - a)
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+
+// Delad kärna: genomskinlig canvas + anroparens ritning → dekalmaterial.
+function decalMaterial(px, py, draw) {
+  const canvas = document.createElement('canvas')
+  canvas.width = px
+  canvas.height = py
+  const ctx = canvas.getContext('2d')
+  // Vi fyller INTE bakgrunden – canvas är genomskinlig från start,
+  // så bara strecken syns (alfa-silhuett, som Rug.js).
+  draw(ctx, px, py)
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+
+  return new THREE.MeshStandardMaterial({
+    map: tex,
+    transparent: true,       // släpp igenom de genomskinliga delarna
+    depthWrite: false,       // dekaler skriver inte djup (som glaset)
+    roughness: 0.9,
+    polygonOffset: true,     // knuffa mot kameran i djuptestet...
+    polygonOffsetFactor: -2, // ...så ytan under inte blinkar igenom
+    polygonOffsetUnits: -2,
+  })
+}
+
+// GOLVDEKAL: fällt platt, slumpvridet, nudgat strax över golvet.
+function floorDecal(width, height, material) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material)
+  mesh.rotation.x = -Math.PI / 2
+  mesh.rotation.z = rand(0, Math.PI * 2) // varje fläck åt sitt håll
+  mesh.position.y = 0.006 // strax över bart golv (mattor 0.008, kakel 0.02)
+  return mesh
+}
+
+// VÄGGDEKAL: stående plan, vänt mot +z. Placeras nudgat + rotation.y.
+function wallDecal(width, height, material) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), material)
+}
+
+// ── väggklotter: darriga pennstreck + ibland en smiley eller spiral ──
+export function createWallScribble({ width = 0.6, height = 0.5 } = {}) {
+  const inks = ['#1f3a8a', '#222222', '#8a2f2f'] // blå, svart, urblekt röd
+  const material = decalMaterial(256, 220, (ctx, w, h) => {
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+
+    // 2–4 klottrade "textrader"
+    const lines = 2 + Math.floor(rand(0, 3))
+    for (let i = 0; i < lines; i++) {
+      ctx.strokeStyle = pick(inks)
+      ctx.globalAlpha = rand(0.55, 0.85)
+      ctx.lineWidth = rand(2, 4)
+      const y = 40 + i * rand(28, 42)
+      let x = 24
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      while (x < w - 30) {
+        x += rand(14, 26)
+        ctx.lineTo(x, y + rand(-8, 8)) // darr = handskrift
+      }
+      ctx.stroke()
+    }
+
+    // en doodle ovanpå: smiley ELLER spiral
+    ctx.globalAlpha = rand(0.6, 0.85)
+    ctx.strokeStyle = pick(inks)
+    ctx.lineWidth = rand(3, 5)
+    if (Math.random() < 0.5) {
+      const cx = rand(60, w - 60), cy = rand(60, h - 60), r = rand(22, 34)
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke()
+      ctx.beginPath(); ctx.arc(cx - r * 0.4, cy - r * 0.3, 3, 0, Math.PI * 2); ctx.stroke()
+      ctx.beginPath(); ctx.arc(cx + r * 0.4, cy - r * 0.3, 3, 0, Math.PI * 2); ctx.stroke()
+      ctx.beginPath(); ctx.arc(cx, cy + r * 0.1, r * 0.55, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke()
+    } else {
+      const cx = rand(60, w - 60), cy = rand(60, h - 60)
+      ctx.beginPath()
+      for (let a = 0; a < Math.PI * 6; a += 0.2) {
+        const rr = a * rand(2.2, 3.2)
+        const px = cx + Math.cos(a) * rr
+        const py = cy + Math.sin(a) * rr
+        a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)
+      }
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  })
+
+  return wallDecal(width, height, material)
+}
+
+// ── golvfläck: kaffe-ring eller urblekt vattenfläck ──
+export function createFloorStain({ size = 0.5, kind } = {}) {
+  const isCoffee = kind ? kind === 'coffee' : Math.random() < 0.6 // utelämnad kind = slump
+  const material = decalMaterial(256, 256, (ctx, w) => {
+    const cx = w / 2, cy = w / 2
+
+    // oregelbunden blöt fläck: en darrig fylld kurva
+    ctx.fillStyle = isCoffee ? '#5b3a1e' : '#6b7075'
+    ctx.globalAlpha = rand(0.18, 0.30)
+    const blobR = rand(70, 95)
+    ctx.beginPath()
+    for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 9) {
+      const rr = blobR * rand(0.75, 1.1)
+      const px = cx + Math.cos(a) * rr
+      const py = cy + Math.sin(a) * rr
+      a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fill()
+
+    // mörk torkkant – bara kaffe
+    if (isCoffee) {
+      ctx.globalAlpha = rand(0.35, 0.5)
+      ctx.strokeStyle = '#3f2712'
+      ctx.lineWidth = rand(4, 7)
+      ctx.beginPath()
+      ctx.ellipse(cx, cy, blobR * 0.85, blobR * 0.8, rand(0, 1), 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  })
+
+  return floorDecal(size, size, material)
+}
+
+// ── muggring: kaffekoppens avtryck på en bordsskiva ──
+// GOLVDEKAL-typ men läggs på MÖBLER: sätt position.y = skivans ovansida
+// + ~0.004 efteråt (floorDecals inbyggda 0.006 gäller bart golv).
+export function createMugRing({ size = 0.12 } = {}) {
+  const material = decalMaterial(128, 128, (ctx, w) => {
+    const cx = w / 2, cy = w / 2, r = w * 0.3
+    ctx.lineCap = 'round'
+
+    // huvudringen: darrig cirkel, ibland med en LUCKA (koppen lyftes snett)
+    ctx.strokeStyle = '#4a2f18'
+    ctx.globalAlpha = rand(0.3, 0.45)
+    ctx.lineWidth = rand(4, 7)
+    const gap = Math.random() < 0.4 ? rand(0.5, 1.2) : 0
+    const start = rand(0, Math.PI * 2)
+    ctx.beginPath()
+    for (let a = start + gap; a <= start + Math.PI * 2; a += Math.PI / 14) {
+      const rr = r * rand(0.95, 1.05)
+      const px = cx + Math.cos(a) * rr
+      const py = cy + Math.sin(a) * rr
+      a === start + gap ? ctx.moveTo(px, py) : ctx.lineTo(px, py)
+    }
+    ctx.stroke()
+
+    // ibland en andra, blekare ring förskjuten – koppen ställdes ner två gånger
+    if (Math.random() < 0.5) {
+      ctx.globalAlpha = rand(0.12, 0.2)
+      ctx.beginPath()
+      ctx.arc(cx + rand(-14, 14), cy + rand(-14, 14), r * rand(0.9, 1.0), 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  })
+  return floorDecal(size, size, material)
+}
+
+// ── tejprester: fyra gulnade hörnbitar där en affisch har suttit ──
+// Berättarprincipen som negativ: det som SAKNAS berättar. VÄGGOBJEKT.
+export function createTapeResidue({ width = 0.45, height = 0.6 } = {}) {
+  const material = decalMaterial(180, 240, (ctx, w, h) => {
+    const corners = [[26, 26], [w - 26, 26], [26, h - 26], [w - 26, h - 26]]
+    for (const [x, y] of corners) {
+      if (Math.random() < 0.2) continue // någon bit är helt bortriven
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(Math.PI / 4 + rand(-0.25, 0.25)) // tejp sätts diagonalt över hörn
+      ctx.fillStyle = '#d8cfa8' // gulnad genomskinlig kontorstejp
+      ctx.globalAlpha = rand(0.3, 0.5)
+      ctx.fillRect(-20, -6, 40, 12)
+      ctx.clearRect(rand(8, 16), -6, 6, rand(4, 9)) // riven flik i ena änden
+      ctx.restore()
+    }
+    ctx.globalAlpha = 1
+  })
+  return wallDecal(width, height, material)
+}
+
+// ── papperstuss: ihopknycklad ikosaeder ──
+// Tre grepp bort från "boll": (1) skarpa veck via grov, polariserad knuff,
+// (2) 2–3 slumpade TRYCKRIKTNINGAR ger asymmetriska buktar (handen som
+// knycklade), (3) tillplattning via non-uniform skalning (musknepet).
+// Hörnkopiorna delar fortfarande knuff via positions-Map:en – annars hål.
+export function createPaperBall({ size = 0.06 } = {}) {
+  const geo = new THREE.IcosahedronGeometry(size / 2, 1)
+  const pos = geo.attributes.position
+  const v = new THREE.Vector3()
+  const moved = new Map()
+
+  // handens tryck: 2–3 riktningar som knycklar in sina omgivningar extra
+  const presses = []
+  for (let i = 0; i < 2 + Math.floor(rand(0, 2)); i++) {
+    presses.push(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize())
+  }
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i)
+    const key = `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`
+    if (!moved.has(key)) {
+      const dir = v.clone().normalize()
+      // polariserad grundknuff: mest inknycklat eller utstickande, sällan mitt emellan
+      let f = Math.random() < 0.6 ? rand(0.55, 0.8) : rand(1.1, 1.45)
+      // tryckriktningarna packar ihop sin sida av tussen
+      for (const p of presses) {
+        const align = dir.dot(p) // 1 = rakt mot trycket, −1 = motsatt sida
+        if (align > 0.3) f *= 1 - align * rand(0.25, 0.45)
+      }
+      moved.set(key, v.clone().multiplyScalar(f))
+    }
+    const nv = moved.get(key)
+    pos.setXYZ(i, nv.x, nv.y, nv.z)
+  }
+  geo.computeVertexNormals()
+
+  const ball = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: 0xf2efe6,
+    roughness: 0.95,
+    flatShading: true,
+  }))
+  // tillplattad och olikformig – ett ark blir aldrig en sfär
+  ball.scale.set(rand(0.9, 1.15), rand(0.55, 0.7), rand(0.9, 1.15))
+  ball.position.y = size * 0.3 // lägre tyngdpunkt nu när den är platt
+  ball.rotation.y = rand(0, Math.PI * 2) // BARA y – plattheten ska ligga MOT golvet
+  ball.castShadow = true
+  return ball
+}
+</file>
+
+<file path="src/WallBuilder.js">
+import * as THREE from 'three'
+
+const THICKNESS = 0.2
+const DOOR_HEIGHT = 2.1 // dörröppningens höjd; allt däröver blir överstycke
+
+// wallSpecs: lista av { x1, z1, x2, z2, doors?, material? }
+// varje vägg är axelriktad: z1===z2 (löper längs x) eller x1===x2 (löper längs z)
+// doors: [{ at, width }] där `at` är dörrens mittpunkt längs väggen
+export function buildWalls(wallSpecs, height, defaultMaterial) {
+  const group = new THREE.Group()
+
+  for (const spec of wallSpecs) {
+    const horizontal = spec.z1 === spec.z2
+    const material = spec.material || defaultMaterial
+    const from = horizontal ? Math.min(spec.x1, spec.x2) : Math.min(spec.z1, spec.z2)
+    const to   = horizontal ? Math.max(spec.x1, spec.x2) : Math.max(spec.z1, spec.z2)
+
+    const doors = (spec.doors || []).slice().sort((a, b) => a.at - b.at)
+
+    // 1) solida segment mellan dörröppningarna – fulla höjden
+    let cursor = from
+    const segments = []
+    for (const door of doors) {
+      const gapStart = door.at - door.width / 2
+      if (gapStart > cursor) segments.push([cursor, gapStart])
+      cursor = door.at + door.width / 2
+    }
+    if (to > cursor) segments.push([cursor, to])
+
+    for (const [start, end] of segments) {
+      const span = end - start
+      const mid = (start + end) / 2
+      const geometry = horizontal
+        ? new THREE.BoxGeometry(span, height, THICKNESS)
+        : new THREE.BoxGeometry(THICKNESS, height, span)
+      const wall = new THREE.Mesh(geometry, material)
+      wall.position.set(
+        horizontal ? mid : spec.x1,
+        height / 2,
+        horizontal ? spec.z1 : mid
+      )
+      group.add(wall)
+    }
+
+    // 2) överstycke ovanför varje dörr – från DOOR_HEIGHT upp till height
+    const lintelHeight = height - DOOR_HEIGHT
+    if (lintelHeight > 0) {
+      for (const door of doors) {
+        const geometry = horizontal
+          ? new THREE.BoxGeometry(door.width, lintelHeight, THICKNESS)
+          : new THREE.BoxGeometry(THICKNESS, lintelHeight, door.width)
+        const lintel = new THREE.Mesh(geometry, material)
+        lintel.position.set(
+          horizontal ? door.at : spec.x1,
+          DOOR_HEIGHT + lintelHeight / 2,
+          horizontal ? spec.z1 : door.at
+        )
+        group.add(lintel)
+      }
+    }
+  }
+
+  group.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = true
+      obj.receiveShadow = true
+    }
+  })
+
+  return group
+}
+</file>
+
+<file path="preview.html">
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Förhandsgranskning</title>
+  </head>
+  <body>
+    <script type="module" src="/src/preview.js"></script>
+  </body>
+</html>
+</file>
+
+<file path="src/Board.js">
+import * as THREE from 'three'
+
+// Generisk tavla/skylt: en ram med en platt yta. Byggs i XY-planet,
+// ytan vänd mot +z, baksidan vid origo så den sitter platt mot en vägg.
+export function createBoard({
+  width        = 2.4,
+  height       = 1.2,
+  depth        = 0.05,
+  frameColor   = 0x3a3a3a,
+  faceColor    = 0xf6f7f5,
+  faceMaterial = null,
+  frame        = true,   // sätt false för att slippa ramen
+} = {}) {
+  const board = new THREE.Group()
+
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: frameColor, metalness: 0.2, roughness: 0.6,
+  })
+  const face = faceMaterial
+    || new THREE.MeshStandardMaterial({ color: faceColor, roughness: 0.9 })
+
+  const frameT = 0.06 // ramens bredd runt ytan
+
+  // ramkroppen (hela tavlan) – ytan blir lite mindre, så ramen syns runtom
+    if (frame) {
+        const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), frameMat)
+        backing.castShadow = true
+        board.add(backing)
+    }
+
+  // själva ytan, strax framför ramens framsida
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(width - frameT * 2, height - frameT * 2),
+    face
+  )
+  panel.position.z = depth / 2 + 0.002
+  board.add(panel)
+
+  return board
+}
+
+// Whiteboard-yta: en nästan vit canvas med några tuschklotter.
+// Returnerar ett material som du skickar in som faceMaterial ovan.
+// Whiteboard-yta i två varianter som visar SAMMA projekt:
+// 'kanban'  – arbetsrummets sprinttavla (North)
+// 'roadmap' – mötesrummets tidsplan (South)
+// Gemensamt språk: titel, färgkod (grönt=klart, blått=pågår, rött=risk).
+export function whiteboardFace({ variant = 'kanban' } = {}) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+
+  ctx.fillStyle = '#f6f7f5'
+  ctx.fillRect(0, 0, 512, 256)
+
+  const blue = '#2b6cb0', red = '#c0392b', green = '#2e7d32', ink = '#444'
+
+  // klottrad textrad (behållen hjälpare – ger handskriftskänsla)
+  const scribble = (x, y, len, color, lw = 2) => {
+    ctx.strokeStyle = color
+    ctx.lineWidth = lw
+    ctx.beginPath(); ctx.moveTo(x, y)
+    for (let i = 8; i <= len; i += 8) ctx.lineTo(x + i, y + (Math.random() * 4 - 2))
+    ctx.stroke()
+  }
+
+  const magnet = (x, y, color) => {
+    ctx.fillStyle = color
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'
+    ctx.beginPath(); ctx.arc(x - 2, y - 2, 2, 0, Math.PI * 2); ctx.fill()
+  }
+
+  // post-it med 1–2 textstreck (bulletinFace-tekniken, förenklad)
+  const sticky = (x, y, color) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(Math.random() * 0.14 - 0.07)
+    ctx.fillStyle = 'rgba(0,0,0,0.13)'
+    ctx.fillRect(-24, -17, 52, 40)
+    ctx.fillStyle = color
+    ctx.fillRect(-26, -20, 52, 40)
+    ctx.strokeStyle = '#44403a'
+    ctx.lineWidth = 1.5
+    for (let r = 0; r < 2; r++) {
+      ctx.beginPath()
+      ctx.moveTo(-19, -8 + r * 11)
+      ctx.lineTo(-19 + 24 + Math.random() * 12, -8 + r * 11 + (Math.random() * 2 - 1))
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  const check = (x, y) => { // grön bock
+    ctx.strokeStyle = green
+    ctx.lineWidth = 3.5
+    ctx.beginPath()
+    ctx.moveTo(x - 6, y); ctx.lineTo(x - 1, y + 6); ctx.lineTo(x + 9, y - 8)
+    ctx.stroke()
+  }
+
+  // ── gemensamt: projektets titel – tavlorna hör ihop ──
+  ctx.font = 'bold 20px sans-serif'
+  ctx.fillStyle = ink
+  ctx.fillText('PROJEKT 1984', 22, 32)
+  scribble(22, 40, 172, ink, 3)
+
+  if (variant === 'kanban') {
+    ctx.font = 'bold 11px sans-serif'
+    ctx.fillText('SPRINT 14  ·  v.28–29', 366, 30)
+
+    // kolumnavdelare
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.moveTo(176, 56); ctx.lineTo(174, 244); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(344, 56); ctx.lineTo(346, 244); ctx.stroke()
+
+    // kolumnrubriker
+    ctx.font = 'bold 13px sans-serif'
+    ctx.fillStyle = ink
+    ctx.fillText('ATT GÖRA', 46, 74)
+    ctx.fillText('PÅGÅR', 226, 74)
+    ctx.fillText('KLART', 398, 74)
+
+    // lapparna: flest kvar att göra, färre pågår, klara till höger
+    sticky(88, 112, '#f6e97a')
+    sticky(70, 162, '#f2b8c6')
+    sticky(112, 208, '#f6e97a')
+    sticky(238, 118, '#bcd9f0')
+    sticky(282, 176, '#bcd9f0')
+    sticky(412, 112, '#c9ecc4'); check(412, 112)
+    sticky(452, 168, '#c9ecc4'); check(452, 168)
+
+    // riskmarkering: röd ring runt en pågående lapp – kontorets "OBS"
+    ctx.strokeStyle = red
+    ctx.lineWidth = 3
+    ctx.beginPath(); ctx.ellipse(282, 176, 38, 30, 0.1, 0, Math.PI * 2); ctx.stroke()
+    ctx.font = 'bold 12px sans-serif'
+    ctx.fillStyle = red
+    ctx.fillText('BLOCKERAD?', 240, 224)
+
+    magnet(30, 236, '#c0392b')
+    magnet(486, 58, '#2b6cb0')
+  } else { // 'roadmap'
+    ctx.font = 'bold 11px sans-serif'
+    ctx.fillText('TIDSPLAN  ·  BESLUT 9/7', 356, 30)
+
+    // tidslinjen med milstolpar: två avklarade, en kommande, leveransen
+    ctx.strokeStyle = ink
+    ctx.lineWidth = 3
+    ctx.beginPath(); ctx.moveTo(36, 92); ctx.lineTo(476, 92); ctx.stroke()
+    const milestones = [
+      { x: 80,  done: true },
+      { x: 200, done: true },
+      { x: 320, done: false },
+      { x: 440, done: false, delivery: true },
+    ]
+    for (const m of milestones) {
+      ctx.beginPath(); ctx.arc(m.x, 92, 8, 0, Math.PI * 2)
+      if (m.done) { ctx.fillStyle = green; ctx.fill() }
+      else { ctx.strokeStyle = m.delivery ? red : ink; ctx.lineWidth = 3; ctx.stroke() }
+    }
+    ctx.font = 'bold 11px sans-serif'
+    ctx.fillStyle = ink
+    ctx.fillText('v.28', 68, 116); ctx.fillText('v.31', 188, 116)
+    ctx.fillText('v.34', 308, 116)
+    ctx.fillStyle = red
+    ctx.font = 'bold 13px sans-serif'
+    ctx.fillText('LEVERANS', 406, 68)
+    ctx.strokeStyle = red
+    ctx.lineWidth = 2
+    ctx.beginPath(); ctx.ellipse(440, 92, 17, 15, 0, 0, Math.PI * 2); ctx.stroke()
+
+    // beslutslådor med pil (flödesschemat, återbrukat med mening)
+    ctx.strokeStyle = blue
+    ctx.lineWidth = 3
+    ctx.strokeRect(40, 152, 84, 46)
+    ctx.strokeRect(178, 152, 84, 46)
+    ctx.beginPath(); ctx.moveTo(124, 175); ctx.lineTo(178, 175); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(170, 170); ctx.lineTo(178, 175); ctx.lineTo(170, 180); ctx.stroke()
+    scribble(50, 170, 58, blue); scribble(50, 184, 44, blue)
+    scribble(188, 170, 58, blue); scribble(188, 184, 40, blue)
+
+    // åtgärdslista: rutor att bocka av, första avklarad
+    ctx.font = 'bold 12px sans-serif'
+    ctx.fillStyle = ink
+    ctx.fillText('ÅTGÄRDER', 316, 152)
+    for (let i = 0; i < 3; i++) {
+      const y = 166 + i * 26
+      ctx.strokeStyle = ink
+      ctx.lineWidth = 2
+      ctx.strokeRect(316, y, 13, 13)
+      scribble(340, y + 9, 90 + Math.random() * 40, ink)
+    }
+    check(323, 172)
+
+    magnet(486, 236, '#2e7d32')
+    magnet(26, 62, '#c0392b')
+  }
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 })
+}
+
+// De Stijl-yta: vit grund, svart rutnät, några block i primärfärger.
+// Originalkomposition i stilen – inte en kopia av någon specifik tavla.
+export function deStijlFace() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+
+  const white = '#f4f2ea', black = '#1a1a1a'
+  const red = '#c8102e', blue = '#16387a', yellow = '#f4c800'
+
+  // vit grund
+  ctx.fillStyle = white
+  ctx.fillRect(0, 0, 512, 512)
+
+  // färgblock först – svarta linjer läggs ovanpå
+  ctx.fillStyle = red;    ctx.fillRect(360, 0, 152, 130)    // uppe till höger
+  ctx.fillStyle = blue;   ctx.fillRect(0, 330, 150, 182)    // nere till vänster
+  ctx.fillStyle = yellow; ctx.fillRect(360, 330, 152, 182)  // nere till höger
+
+  // svart rutnät (tjocka linjer = ifyllda rektanglar)
+  ctx.fillStyle = black
+  const lw = 16
+  ctx.fillRect(150 - lw / 2, 0, lw, 512)   // lodrät
+  ctx.fillRect(360 - lw / 2, 0, lw, 512)   // lodrät
+  ctx.fillRect(0, 130 - lw / 2, 512, lw)   // vågrät
+  ctx.fillRect(0, 330 - lw / 2, 512, lw)   // vågrät
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })
+}
+
+// Modernistisk/geometrisk yta – en lättare slumpad komposition.
+// Varje anrop ger en ny variant (som bokhyllan). Vill du låsa en
+// bestämd tavla i stället, byt slumpen mot parametrar/seed.
+export function modernFace() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+
+  const rand   = (min, max) => min + Math.random() * (max - min)
+  const choice = (arr) => arr[Math.floor(Math.random() * arr.length)]
+
+  // dämpad modernistisk palett + ett par grundtoner
+  const palette = ['#c8102e', '#16387a', '#f4c800', '#2e7d32', '#e07a1f', '#1a1a1a']
+  const grounds = ['#f4f2ea', '#ece7da', '#e8eaec']
+
+  // grund
+  ctx.fillStyle = choice(grounds)
+  ctx.fillRect(0, 0, 512, 512)
+
+  // 4–7 former: slumpvis rektangel, cirkel eller triangel
+  const shapeCount = Math.round(rand(4, 7))
+  for (let i = 0; i < shapeCount; i++) {
+    ctx.fillStyle = choice(palette)
+    const kind = choice(['rect', 'circle', 'triangle'])
+
+    if (kind === 'rect') {
+      const w = rand(60, 200), h = rand(60, 200)
+      ctx.fillRect(rand(0, 512 - w), rand(0, 512 - h), w, h)
+    } else if (kind === 'circle') {
+      const r = rand(40, 110)
+      ctx.beginPath()
+      ctx.arc(rand(r, 512 - r), rand(r, 512 - r), r, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      const x = rand(60, 452), y = rand(60, 452), s = rand(70, 160)
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + s, y)
+      ctx.lineTo(x + rand(0, s), y - s)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
+
+  // ett par tunna svarta linjer som binder ihop kompositionen
+  ctx.strokeStyle = '#1a1a1a'
+  for (let i = 0; i < Math.round(rand(1, 3)); i++) {
+    ctx.lineWidth = rand(3, 9)
+    ctx.beginPath()
+    ctx.moveTo(rand(0, 512), rand(0, 512))
+    ctx.lineTo(rand(0, 512), rand(0, 512))
+    ctx.stroke()
+  }
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })
+}
+
+// ─────────────────────────────────────────────────────────────
+// Naivistiskt barnmotiv: hus på äng ELLER båt på vatten, med sol
+// och fåglar. Slumpat per anrop (modernFace-konventionen), men
+// motivet kan låsas: basicPaintingFace({ motif: 'house' | 'boat' }).
+// ─────────────────────────────────────────────────────────────
+export function basicPaintingFace({ motif } = {}) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 384
+  const ctx = canvas.getContext('2d')
+
+  const rand = (a, b) => a + Math.random() * (b - a)
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+  if (!motif) motif = pick(['house', 'boat'])
+
+  // himmel
+  ctx.fillStyle = '#aee3f5'
+  ctx.fillRect(0, 0, 512, 384)
+
+  // sol med strålar (loop + trigonometri, OfficeChair-mönstret i 2D)
+  const sunX = rand(390, 450)
+  const sunY = rand(58, 95)
+  ctx.fillStyle = '#ffd94a'
+  ctx.strokeStyle = '#ffd94a'
+  ctx.lineWidth = 5
+  ctx.beginPath(); ctx.arc(sunX, sunY, 32, 0, Math.PI * 2); ctx.fill()
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + rand(-0.06, 0.06) // darrig barnhand
+    ctx.beginPath()
+    ctx.moveTo(sunX + Math.cos(a) * 40, sunY + Math.sin(a) * 40)
+    ctx.lineTo(sunX + Math.cos(a) * (52 + rand(0, 8)), sunY + Math.sin(a) * (52 + rand(0, 8)))
+    ctx.stroke()
+  }
+
+  // ett moln av tre överlappande cirklar
+  const cloudX = rand(80, 200)
+  const cloudY = rand(55, 90)
+  ctx.fillStyle = '#ffffff'
+  for (const [dx, dy, r] of [[-24, 4, 20], [0, -6, 26], [26, 4, 19]]) {
+    ctx.beginPath(); ctx.arc(cloudX + dx, cloudY + dy, r, 0, Math.PI * 2); ctx.fill()
+  }
+
+  // fåglar: klassiska "måsvingar" – två bågar per fågel
+  ctx.strokeStyle = '#3a3a3a'
+  ctx.lineWidth = 3
+  const birdCount = 2 + Math.floor(rand(0, 3))
+  for (let i = 0; i < birdCount; i++) {
+    const bx = rand(150, 400)
+    const by = rand(60, 150)
+    const w = rand(11, 17)
+    ctx.beginPath()
+    ctx.moveTo(bx - w, by)
+    ctx.quadraticCurveTo(bx - w / 2, by - w * 0.9, bx, by)
+    ctx.quadraticCurveTo(bx + w / 2, by - w * 0.9, bx + w, by)
+    ctx.stroke()
+  }
+
+  if (motif === 'house') {
+    // äng med vågig kant
+    ctx.fillStyle = '#8fce7a'
+    ctx.beginPath()
+    ctx.moveTo(0, 384); ctx.lineTo(0, 252)
+    for (let x = 0; x <= 512; x += 64) {
+      ctx.quadraticCurveTo(x + 32, 252 + rand(-12, 12), x + 64, 252)
+    }
+    ctx.lineTo(512, 384)
+    ctx.closePath(); ctx.fill()
+
+    // huset – hela gruppen lätt på sniskan (translate + rotate)
+    const hx = rand(140, 240)
+    ctx.save()
+    ctx.translate(hx, 268)
+    ctx.rotate(rand(-0.04, 0.04))
+    ctx.fillStyle = pick(['#d1493f', '#e5b13f', '#e8e2d2'])
+    ctx.fillRect(-55, -85, 110, 85)                     // kropp
+    ctx.fillStyle = '#8a4a33'
+    ctx.beginPath()                                      // tak
+    ctx.moveTo(-65, -85); ctx.lineTo(0, -140); ctx.lineTo(65, -85)
+    ctx.closePath(); ctx.fill()
+    ctx.fillStyle = '#5a3a28'
+    ctx.fillRect(-14, -42, 28, 42)                       // dörr
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(18, -70, 26, 26)                        // fönster
+    ctx.strokeStyle = '#5a3a28'
+    ctx.lineWidth = 2
+    ctx.strokeRect(18, -70, 26, 26)
+    ctx.beginPath()                                      // fönsterkors
+    ctx.moveTo(31, -70); ctx.lineTo(31, -44)
+    ctx.moveTo(18, -57); ctx.lineTo(44, -57)
+    ctx.stroke()
+    ctx.restore()
+
+    // blommor på ängen: streck-stjälk + kronprickar
+    for (let i = 0; i < 7; i++) {
+      const fx = rand(20, 492)
+      const fy = rand(300, 368)
+      ctx.strokeStyle = '#4c8a3f'
+      ctx.lineWidth = 2
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 14); ctx.stroke()
+      ctx.fillStyle = pick(['#e56a9a', '#f0f0f0', '#e5b13f'])
+      ctx.beginPath(); ctx.arc(fx, fy - 18, 5, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#ffd94a'
+      ctx.beginPath(); ctx.arc(fx, fy - 18, 2, 0, Math.PI * 2); ctx.fill()
+    }
+  } else {
+    // hav
+    ctx.fillStyle = '#4f9fd8'
+    ctx.fillRect(0, 240, 512, 144)
+
+    // båten – skrov, mast, segel, på sniskan förstås
+    const bx = rand(170, 300)
+    ctx.save()
+    ctx.translate(bx, 262)
+    ctx.rotate(rand(-0.05, 0.05))
+    ctx.fillStyle = '#7a4a2b'
+    ctx.beginPath()                                      // skrov (trapets)
+    ctx.moveTo(-70, 0); ctx.lineTo(70, 0)
+    ctx.lineTo(48, 26); ctx.lineTo(-48, 26)
+    ctx.closePath(); ctx.fill()
+    ctx.strokeStyle = '#5a3a28'
+    ctx.lineWidth = 4
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -95); ctx.stroke() // mast
+    ctx.fillStyle = pick(['#f0f0f0', '#e56a5a', '#ffd94a'])
+    ctx.beginPath()                                      // segel
+    ctx.moveTo(4, -92); ctx.lineTo(58, -18); ctx.lineTo(4, -14)
+    ctx.closePath(); ctx.fill()
+    ctx.restore()
+
+    // vågor: vita bågar
+    ctx.strokeStyle = '#cfe8f5'
+    ctx.lineWidth = 3
+    for (let i = 0; i < 6; i++) {
+      const wx = rand(20, 460)
+      const wy = rand(300, 370)
+      ctx.beginPath()
+      ctx.arc(wx, wy, rand(10, 18), Math.PI * 0.1, Math.PI * 0.9, true)
+      ctx.stroke()
+    }
+  }
+
+  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+}
+
+// Bekvämlighetsfabrik: färdig inramad tavla i ett anrop.
+export function createBasicPainting({
+  width = 1.2, height = 0.9, motif, frameColor = 0x6b4426,
+} = {}) {
+  return createBoard({ width, height, frameColor, faceMaterial: basicPaintingFace({ motif }) })
+}
+
+// ─────────────────────────────────────────────────────────────
+// Anslagstavla: korkyta med slumpade lappar (post-its, ett foto,
+// nålar). Slumpas per anrop – varje tavla blir unik.
+// ─────────────────────────────────────────────────────────────
+export function bulletinFace() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 384
+  const ctx = canvas.getContext('2d')
+  const rand = (a, b) => a + Math.random() * (b - a)
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+
+  // kork: varm grundton + tusentals småprickar (floorMaterial-tekniken)
+  ctx.fillStyle = '#b98d5f'
+  ctx.fillRect(0, 0, 512, 384)
+  for (let i = 0; i < 2600; i++) {
+    const shade = Math.random() < 0.5 ? '#8a6540' : '#cfa877'
+    ctx.fillStyle = shade
+    ctx.globalAlpha = rand(0.15, 0.4)
+    ctx.fillRect(rand(0, 512), rand(0, 384), rand(1, 3), rand(1, 3))
+  }
+  ctx.globalAlpha = 1
+
+  // en lapp: papper + textstreck + nål, allt i eget koordinatsystem
+  const paperColors = ['#f6e97a', '#f2b8c6', '#bcd9f0', '#f5f2e8', '#c9ecc4']
+  const drawNote = (x, y, w, h) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rand(-0.12, 0.12)) // lappar hänger aldrig rakt
+    // diskret slagskugga gör att lappen "lyfter" från korken
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'
+    ctx.fillRect(-w / 2 + 3, -h / 2 + 4, w, h)
+    ctx.fillStyle = pick(paperColors)
+    ctx.fillRect(-w / 2, -h / 2, w, h)
+    // klottrade textrader (whiteboardFace-tekniken)
+    ctx.strokeStyle = '#44403a'
+    ctx.lineWidth = 1.5
+    const rows = 2 + Math.floor(rand(0, 3))
+    for (let r = 0; r < rows; r++) {
+      const ry = -h / 2 + 14 + r * 11
+      ctx.beginPath()
+      ctx.moveTo(-w / 2 + 7, ry)
+      ctx.lineTo(-w / 2 + 7 + rand(w * 0.4, w * 0.75), ry + rand(-1.5, 1.5))
+      ctx.stroke()
+    }
+    // nålen: färgad knopp med ljusglimt
+    ctx.fillStyle = pick(['#c0392b', '#2b6cb0', '#2e7d32', '#b8860b'])
+    ctx.beginPath(); ctx.arc(0, -h / 2 + 5, 4.5, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'
+    ctx.beginPath(); ctx.arc(-1.4, -h / 2 + 3.6, 1.5, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
+
+  // ett "foto" – gråblå ram med himmel/mark-antydan
+  const drawPhoto = (x, y) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rand(-0.1, 0.1))
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'
+    ctx.fillRect(-37, -27, 78, 58)
+    ctx.fillStyle = '#f0ede4'
+    ctx.fillRect(-40, -30, 78, 58)
+    ctx.fillStyle = '#9fc4dd'
+    ctx.fillRect(-34, -24, 66, 30)
+    ctx.fillStyle = '#7f9472'
+    ctx.fillRect(-34, 6, 66, 16)
+    ctx.fillStyle = '#c0392b'
+    ctx.beginPath(); ctx.arc(-1, -26, 4.5, 0, Math.PI * 2); ctx.fill()
+    ctx.restore()
+  }
+
+  // 5–7 lappar + ett foto, i två luftiga rader (kluster, inte rutnät)
+  const count = 5 + Math.floor(rand(0, 3))
+  for (let i = 0; i < count; i++) {
+    drawNote(rand(70, 442), rand(70, 314), rand(58, 86), rand(52, 80))
+  }
+  drawPhoto(rand(120, 392), rand(100, 284))
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })
+}
+
+// Bekvämlighetsfabrik: färdig inramad anslagstavla i ett anrop.
+export function createBulletinBoard({ width = 1.2, height = 0.9, frameColor = 0x8a6a42 } = {}) {
+  return createBoard({ width, height, frameColor, faceMaterial: bulletinFace() })
+}
+</file>
+
+<file path="src/Desk.js">
+import * as THREE from 'three'
+import { createScreen } from './Appliance.js'
+import { createKeyboard, createMouse } from './Peripherals.js'
+
+// Skrivbord. height = SKIVANS OVANSIDA (arbetshöjden – det mått man
+// bryr sig om när saker ska stå på bordet). Defaults = gamla utseendet.
+export function createDesk({
+  width = 1.6,
+  depth = 0.8,
+  height = 0.77,
+  color = 0x6b4f3a,
+  monitor = true,
+} = {}) {
+  const desk = new THREE.Group()
+  const wood  = new THREE.MeshStandardMaterial({ color, roughness: 0.65 })
+  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, metalness: 0.4, roughness: 0.5 })
+
+  const topH = 0.05
+  const legH = height - topH // skivans ovansida = legH + topH = height
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(width, topH, depth), wood)
+  top.position.y = legH + topH / 2
+  top.castShadow = true
+  desk.add(top)
+
+  const legGeo = new THREE.BoxGeometry(0.06, legH, 0.06)
+  const inset = 0.08
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const leg = new THREE.Mesh(legGeo, metal)
+      leg.position.set(sx * (width / 2 - inset), legH / 2, sz * (depth / 2 - inset))
+      leg.castShadow = true
+      desk.add(leg)
+    }
+  }
+
+  // ── arbetsplatsen: skärm + tangentbord + mus ──
+  // Fasta storlekar (riktiga prylar växer inte med bordet!),
+  // men POSITIONERNA följer skivans mått och höjd.
+  if (monitor) {
+    const surface = height
+
+    const screen = createScreen({ width: 0.5, mount: 'stand' })
+    screen.position.set(0, surface, -depth * 0.15)
+    desk.add(screen)
+    desk.userData.screen = screen
+
+    const keyboard = createKeyboard({ width: 0.4 })
+    keyboard.position.set(0, surface, depth * 0.175)
+    desk.add(keyboard)
+
+    const mouse = createMouse()
+    mouse.position.set(0.32, surface, depth * 0.2)
+    mouse.rotation.y = -0.35
+    desk.add(mouse)
+  }
+
+  return desk
+}
+</file>
+
+<file path="src/preview.js">
+import './style.css'
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { createLurker } from './Lurker.js'
+import { Player } from './Player.js'
+
+// minimal scen – bara för att titta på en sak i taget
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x2a2a30)
+
+const camera = new THREE.PerspectiveCamera(
+  50, window.innerWidth / window.innerHeight, 0.1, 100
+)
+camera.position.set(1.5, 1.5, 2.5)
+
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.setPixelRatio(window.devicePixelRatio)
+document.body.appendChild(renderer.domElement)
+
+// ljus så geometrin syns oavsett om lampans egen lampa är tänd
+scene.add(new THREE.AmbientLight(0xffffff, 0.6))
+const dir = new THREE.DirectionalLight(0xffffff, 1)
+dir.position.set(3, 5, 4)
+scene.add(dir)
+
+// rutnät + axlar: lampan svävar inte, och man ser skala och riktning
+scene.add(new THREE.GridHelper(6, 12))   // 6 m brett, 12 rutor → 0,5 m per ruta
+scene.add(new THREE.AxesHelper(0.5))     // röd = x, grön = y, blå = z
+
+// själva objektet vi vill granska
+const lurker = createLurker()
+lurker.position.set(0, 0, 0)
+scene.add(lurker)
+
+const player = new Player()
+player.position.set(1, 0, 0)
+scene.add(player)
+
+// muskontroll: dra för att rotera, scrolla för att zooma
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.target.set(0, 0.5, 0) // sikta ungefär på lampans mitt
+controls.update()
+
+function animate() {
+  requestAnimationFrame(animate)
+  controls.update()
+  renderer.render(scene, camera)
+}
+animate()
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(window.innerWidth, window.innerHeight)
+})
+</file>
+
+<file path="src/SouthRoom.js">
+import * as THREE from 'three'
+import { createBookshelf } from './BookShelf.js'
+import { createCabinet } from './Cabinet.js'
+import { createPlant } from './Plant.js'
+import { createGlassWall } from './GlassWall.js'
+import { createTable } from './Table.js'
+import { createDesk } from './Desk.js'
+import { createLaptop } from './Laptop.js'
+import { createOfficeChair } from './OfficeChair.js'
+import { createBoard, whiteboardFace, deStijlFace, createBulletinBoard } from './Board.js'
+import { createScreen } from './Appliance.js'
+
+// Södra rummet. Origo i rummets mitt; placeras med set(0, 0, 14) i main.js.
+export function createSouthRoom() {
+  const room = new THREE.Group()
+
+  // ── östra delen: hyllor och skåp längs bortre väggen (−z) ──
+  const tallShelf = createBookshelf({ height: 2.5, width: 1.5 })
+  tallShelf.position.set(14, 0, 5.7)
+  tallShelf.rotation.y = Math.PI
+  room.add(tallShelf)
+
+  const shelf2 = createBookshelf({ height: 1.85, width: 1.4, depth: 0.45, color: 0x8a5a2b })
+  shelf2.position.set(18, 0, 5.7)
+  shelf2.rotation.y = Math.PI
+  room.add(shelf2)
+
+  const cabinet = createCabinet({ width: 1.6, height: 0.85, color: 0x6f4e37 })
+  cabinet.position.set(16, 0, 5.7)
+  cabinet.rotation.y = -Math.PI
+  room.add(cabinet)
+
+  const shelf4 = createBookshelf({ height: 1.85, width: 1.4, depth: 0.45, color: 0x8a5a2b })
+  shelf4.position.set(2, 0, 5.7)
+  shelf4.rotation.y = -Math.PI
+  room.add(shelf4)
+
+  const shelf3 = createBookshelf({ height: 1.85, width: 1.4, depth: 0.45, color: 0x8a5a2b })
+  shelf3.position.set(19.7, 0, 1.7)
+  shelf3.rotation.y = -Math.PI / 2
+  room.add(shelf3)
+
+  const plantByShelf = createPlant()
+  plantByShelf.position.set(4, 0, 5.7)
+  room.add(plantByShelf)
+
+  // ── västra delen: mötesrum bakom glasvägg ──
+  const glassWall = createGlassWall({ width: 12, height: 3, doorWidth: 1.4 })
+  glassWall.position.set(-6, 0, 0)
+  glassWall.rotation.y = Math.PI / 2
+  room.add(glassWall)
+
+  const table = createTable({ width: 4, depth: 2.3, height: 1, color: 0x5b4636 })
+  table.position.set(-13, 0, 0)
+  room.add(table)
+
+  const cornerPlant = createPlant()
+  cornerPlant.position.set(-18, 0, 4)
+  room.add(cornerPlant)
+
+  // skrivbordet vid norra väggen
+  const desk = createDesk({ monitor: false })
+  desk.position.set(4, 0, -5)
+  desk.rotation.y = Math.PI
+  room.add(desk)
+
+  const laptop = createLaptop()
+  laptop.position.set(4, 0.77, -5 + 0.11)
+  room.add(laptop)
+
+  // ── stolar runt mötesbordet ──
+  const tableX = -13               // bordets mitt (x)
+  const halfW = 2, halfD = 1.15    // bordets halva mått (width 4, depth 2.3)
+  const gap = 0.5                  // hur långt utanför kanten stolens mitt sitter
+
+  for (const dx of [-1, 0, 1]) {   // tre lägen längs långsidorna
+    const north = createOfficeChair()
+    north.position.set(tableX + dx, 0, halfD + gap)
+    north.rotation.y = Math.PI     // vänd mot −z, in mot bordet
+    room.add(north)
+
+    const south = createOfficeChair()
+    south.position.set(tableX + dx, 0, -halfD - gap) // default-riktning (+z) räcker
+    room.add(south)
+  }
+
+  // chefsstol vid västra kortändan, vänd in mot bordet (+x)
+  const boss = createOfficeChair({ backHeight: 0.9, armrests: true, color: 0x2a2a2a })
+  boss.position.set(tableX - halfW - gap, 0, 0)
+  boss.rotation.y = Math.PI / 2
+  room.add(boss)
+
+  // ── whiteboard på väggen bakom chefsstolen (västra väggen) ──
+  const whiteboard = createBoard({ width: 2.4, height: 1.2, faceMaterial: whiteboardFace() })
+  whiteboard.position.set(-19.85, 1.5, 0) // strax framför väggen, i ögonhöjd
+  whiteboard.rotation.y = Math.PI / 2      // ytan vänd in mot rummet (+x)
+  room.add(whiteboard)
+
+  // platt-TV i mötesrummet i South (västra väggen, ovanför whiteboarden vore trångt – ta norra):
+  const meetingTv = createScreen({ width: 1.4, mount: 'wall' })
+  meetingTv.position.set(-13, 1.7, -5.86)
+  room.add(meetingTv)
+
+  // anslagstavla på norra väggens östra del, nära hörnet
+  const bulletinBoard = createBulletinBoard()
+  bulletinBoard.position.set(12, 1.5, -5.86)
+  room.add(bulletinBoard)
+
+  // ── de Stijl-målning, till höger om ingången (norra väggen) ──
+  const painting = createBoard({ width: 1, height: 1, faceMaterial: deStijlFace() })
+  painting.position.set(-2.5, 1.6, -5.86) // norra väggens insida, i ögonhöjd
+  room.add(painting)                        // ytan vänd mot +z, in i rummet
+
+  room.userData.interactables = [glassWall.userData.door]
+  room.userData.obstacles = [glassWall]
+
+  return room
+}
 </file>
 
 <file path="src/Appliance.js">
@@ -2784,9 +4358,12 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   carafe.renderOrder = 1
   maker.add(carafe)
 
-  const coffee = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.064 * s, 0.069 * s, 0.07 * s, 16), coffeeMat)
-  coffee.position.set(0, 0.058 * s + 0.035 * s, depth * 0.14)
+ // kaffet: origo i BOTTEN (geometry.translate), så scale.y växer uppåt
+  // som stigande kaffe – centrum-origo hade lyft botten vid skalning
+  const coffeeGeo = new THREE.CylinderGeometry(0.064 * s, 0.069 * s, 0.07 * s, 16)
+  coffeeGeo.translate(0, 0.035 * s, 0) // halva höjden upp → origo vid botten
+  const coffee = new THREE.Mesh(coffeeGeo, coffeeMat)
+  coffee.position.set(0, 0.058 * s, depth * 0.14) // position = kannans BOTTEN nu
   maker.add(coffee)
 
   const lid = new THREE.Mesh(
@@ -2822,7 +4399,7 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   led.position.set(width * 0.32, height - 0.045 * s, -depth * 0.1 + depth * 0.375 + 0.004)
   maker.add(led)
 
-  maker.userData = { hotplate, led } // för framtida brygg-interaktion
+  maker.userData = { hotplate, led, coffee } // för framtida brygg-interaktion
   return shadowify(maker)
 }
 
@@ -2982,14 +4559,6 @@ export function createKeypad({ color = 0x3a3a40 } = {}) {
 //   'stand' – fot, BÄNKOBJEKT (ställs ovanpå möbler, origo i botten)
 //   'wall'  – platt VÄGGOBJEKT (origo i baksidan, växer ut i +z)
 //   'arm'   – ledad arm, VÄGGOBJEKT (övervakningsmonitor-stil)
-// video: '/video/klipp.mp4' ger rörlig bild (VideoTexture);
-// utan video visas en testbild (canvas) – skärmen är aldrig död.
-// ─────────────────────────────────────────────────────────────
-// ─────────────────────────────────────────────────────────────
-// Skärm/TV/monitor. mount väljer upphängning:
-//   'stand' – fot, BÄNKOBJEKT (ställs ovanpå möbler, origo i botten)
-//   'wall'  – platt VÄGGOBJEKT (origo i baksidan, växer ut i +z)
-//   'arm'   – ledad arm, VÄGGOBJEKT (övervakningsmonitor-stil)
 // video: '/video/klipp.mp4' ger rörlig bild (VideoTexture).
 // feed (utan video): 'bars' = testbild, 'cctv' = övervakningsbild
 // med REALTIDSKLOCKA och blinkande REC (väggklockans teknik, i textur).
@@ -3012,6 +4581,7 @@ export function createScreen({
   let faceMap
   let videoEl = null
   let updateFeed = null // sätts av cctv-läget
+  let lurkerRef = null  // sätts av cctv-läget – cctv-skärmar kan hemsökas
 
   if (video) {
     videoEl = document.createElement('video')
@@ -3028,11 +4598,93 @@ export function createScreen({
     const ctx = canvas.getContext('2d')
     const tex = new THREE.CanvasTexture(canvas)
 
+    // Lurkern: regisseras UTIFRÅN via userData-kontraktet (som lås-dekoratorn –
+    // skärmen vet inget om varför eller när). visible flippas av världen.
+    // Lurkern: tillståndsmaskin med faser i stället för en boolesk.
+    // phase: 'hidden' | 'doorway' (vaggar i dörren) | 'approach' (kommer
+    // närmare i hackiga steg) | 'gone'. Regisseras utifrån via play().
+    const lurker = {
+      phase: 'hidden',
+      phaseStart: 0,
+      play() { // hela sekvensen: dörr 5 s → närmande 4 s → borta
+        lurker.phase = 'doorway'
+        lurker.phaseStart = performance.now() / 1000
+      },
+      boot() { // uppstartssprak utan gestalt – används när skärmen slås på
+        lurker.phase = 'boot'
+        lurker.phaseStart = performance.now() / 1000
+      },
+    }
+    lurkerRef = lurker
+
+    const drawLurker = () => {
+      const t = performance.now() / 1000
+      const inPhase = t - lurker.phaseStart
+
+      if (lurker.phase === 'boot') {
+        if (inPhase > 1.2) lurker.phase = 'hidden'
+        return // bara sprak, ingen gestalt
+      }
+
+      // fasövergångar: tiden driver, som kaffebryggaren
+     if (lurker.phase === 'doorway' && inPhase > 5) {
+        lurker.phase = 'approach'
+        lurker.phaseStart = t
+      } else if (lurker.phase === 'approach' && inPhase > 4) {
+        lurker.phase = 'stare' // framme. och den tittar rakt in i kameran.
+        lurker.phaseStart = t
+      } else if (lurker.phase === 'stare' && inPhase > 1.5) {
+        lurker.phase = 'hidden'
+        return
+      }
+
+      // närhet 0–1: 0 = i dörren, 1 = obehagligt nära kameran
+      let close = 0
+      let sway = 0
+      if (lurker.phase === 'doorway') {
+        sway = Math.sin(t * 1.1) * 1.5 // långsam vaggning – DET ögat fångar
+      } else if (lurker.phase === 'approach') {
+        close = Math.min(inPhase / 3.5, 1) * 0.55 // närmandet slutar där staren tar vid
+        close = Math.floor(close * 4) / 4 // KVANTISERAT: fyra hackiga kliv, ingen glidning
+      } else if (lurker.phase === 'stare') {
+        close = 0.55 // nära nog att dominera bilden – men hela huvudet i bild
+      }
+
+      // perspektiv: närmare = större och lägre i bild
+      const scale = 1 + close * 5           // upp till 6× dörrstorleken
+      const cx = 128 + sway
+      const footY = 83 + close * 58          // fötterna vandrar ner mot bildkanten
+      const bodyW = 6 * scale, bodyH = 22 * scale
+
+      ctx.fillStyle = close > 0.5 ? '#08090b' : '#0d0f12' // mörknar när den närmar sig
+      ctx.fillRect(cx - bodyW / 2, footY - bodyH, bodyW, bodyH)          // kropp
+      ctx.beginPath()                                                     // huvud
+      ctx.ellipse(cx, footY - bodyH - 3 * scale, 2.5 * scale, 4 * scale, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillRect(cx - bodyW / 2 - 2 * scale, footY - bodyH * 0.85,      // armar:
+        2 * scale, bodyH * 0.62)                                          // för långa,
+      ctx.fillRect(cx + bodyW / 2, footY - bodyH * 0.85,
+        2 * scale, bodyH * 0.62)
+      // blicken: två svagt lysande punkter – det enda ljusa i gestalten.
+      // Bara i stare-fasen. Den vet att du tittar.
+      if (lurker.phase === 'stare') {
+        const headY = footY - bodyH - 3 * scale
+        const eyeGap = 1.1 * scale
+        ctx.fillStyle = '#c8cfd6' // kallt gråvitt – reflekterande, inte självlysande
+        ctx.beginPath()
+        ctx.ellipse(cx - eyeGap, headY - 0.5 * scale, 0.55 * scale, 0.8 * scale, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.ellipse(cx + eyeGap, headY - 0.5 * scale, 0.55 * scale, 0.8 * scale, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }                                            // stilla
+    }
+
     let lastSec = -1
     const draw = () => {
       // gråskale-korridor: golv, flyktlinjer, en dörr långt bort
       ctx.fillStyle = '#252a30'
-      ctx.fillRect(0, 0, 256, 96)
+      ctx.fillRect(0, 0, 256, 144)
       ctx.fillStyle = '#3a4048'
       ctx.beginPath()
       ctx.moveTo(0, 144); ctx.lineTo(96, 82); ctx.lineTo(160, 82); ctx.lineTo(256, 144)
@@ -3044,6 +4696,7 @@ export function createScreen({
       }
       ctx.fillStyle = '#1a1e23'
       ctx.fillRect(112, 46, 32, 38) // dörren i fonden
+      if (lurker.phase !== 'hidden') drawLurker()
       // lite sensorbrus
       ctx.fillStyle = 'rgba(255,255,255,0.06)'
       for (let i = 0; i < 40; i++) {
@@ -3061,6 +4714,27 @@ export function createScreen({
         ctx.beginPath(); ctx.arc(236, 12, 5, 0, Math.PI * 2); ctx.fill()
         ctx.fillText('REC', 204, 16)
       }
+      // ── störningar: signalen mår dåligt när den är nära ──
+      if (lurker.phase !== 'hidden' && lurker.phase !== 'doorway') {
+        const severity = lurker.phase === 'approach' ? 0.4 : 1
+        // ryckande ränder: rader klipps ut och skjuts i sidled (klassisk glitch)
+        for (let i = 0; i < 5 * severity; i++) {
+          const y = Math.floor(Math.random() * 140)
+          const band = ctx.getImageData(0, y, 256, 2 + Math.random() * 3)
+          ctx.putImageData(band, (Math.random() - 0.5) * 22 * severity, y)
+        }
+        // brusexplosion ovanpå
+        ctx.fillStyle = `rgba(255,255,255,${0.04 + 0.08 * severity})`
+        for (let i = 0; i < 120 * severity; i++) {
+          ctx.fillRect(Math.random() * 256, Math.random() * 144, 2, 1)
+        }
+        // vit blixt i exakt ögonblicket blicken tänds – den perifera signalen
+        if (lurker.phase === 'stare' &&
+            performance.now() / 1000 - lurker.phaseStart < 0.1) {
+          ctx.fillStyle = 'rgba(230,235,240,0.75)'
+          ctx.fillRect(0, 0, 256, 144)
+        }
+      }
       tex.needsUpdate = true // ladda upp den nya bilden till GPU:n
     }
     draw()
@@ -3068,7 +4742,7 @@ export function createScreen({
     // väggklockans realtidsteknik, fast på en TEXTUR: rita om vid nytt sekundslag
     updateFeed = () => {
       const sec = new Date().getSeconds()
-      if (sec !== lastSec) { lastSec = sec; draw() }
+      if (sec !== lastSec || lurker.phase !== 'hidden') { lastSec = sec; draw() }
     }
     faceMap = tex
   } else {
@@ -3155,6 +4829,7 @@ export function createScreen({
   screen.add(panel)
 
   screen.userData = { video: videoEl, face }
+  screen.userData.lurker = lurkerRef // null för icke-cctv-skärmar
   return shadowify(screen)
 }
 
@@ -3217,1010 +4892,53 @@ export function createSurveillanceCamera({ color = 0xe8e9eb, tilt = 0.5 } = {}) 
 
   return shadowify(cam)
 }
-</file>
 
-<file path="src/Board.js">
-import * as THREE from 'three'
-
-// Generisk tavla/skylt: en ram med en platt yta. Byggs i XY-planet,
-// ytan vänd mot +z, baksidan vid origo så den sitter platt mot en vägg.
-export function createBoard({
-  width        = 2.4,
-  height       = 1.2,
-  depth        = 0.05,
-  frameColor   = 0x3a3a3a,
-  faceColor    = 0xf6f7f5,
-  faceMaterial = null,
-  frame        = true,   // sätt false för att slippa ramen
-} = {}) {
-  const board = new THREE.Group()
-
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: frameColor, metalness: 0.2, roughness: 0.6,
-  })
-  const face = faceMaterial
-    || new THREE.MeshStandardMaterial({ color: faceColor, roughness: 0.9 })
-
-  const frameT = 0.06 // ramens bredd runt ytan
-
-  // ramkroppen (hela tavlan) – ytan blir lite mindre, så ramen syns runtom
-    if (frame) {
-        const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), frameMat)
-        backing.castShadow = true
-        board.add(backing)
-    }
-
-  // själva ytan, strax framför ramens framsida
-  const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(width - frameT * 2, height - frameT * 2),
-    face
-  )
-  panel.position.z = depth / 2 + 0.002
-  board.add(panel)
-
-  return board
-}
-
-// Whiteboard-yta: en nästan vit canvas med några tuschklotter.
-// Returnerar ett material som du skickar in som faceMaterial ovan.
-export function whiteboardFace() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 256
-  const ctx = canvas.getContext('2d')
-
-  ctx.fillStyle = '#f6f7f5' // nästan vit yta
-  ctx.fillRect(0, 0, 512, 256)
-
-  const blue = '#2b6cb0', red = '#c0392b', green = '#2e7d32', ink = '#444'
-
-  // "rubrik" med understrykning
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 4
-  ctx.beginPath(); ctx.moveTo(30, 38); ctx.lineTo(168, 38); ctx.stroke()
-  ctx.lineWidth = 2
-  ctx.beginPath(); ctx.moveTo(30, 48); ctx.lineTo(174, 48); ctx.stroke()
-
-  // ett par klottrade "textrader" (lite slump = handskriftskänsla)
-  const scribble = (x, y, len, color) => {
-    ctx.strokeStyle = color
-    ctx.lineWidth = 2
-    ctx.beginPath(); ctx.moveTo(x, y)
-    for (let i = 8; i <= len; i += 8) ctx.lineTo(x + i, y + (Math.random() * 5 - 2.5))
-    ctx.stroke()
+// ─────────────────────────────────────────────────────────────
+// Generell engångsljudshjälpare: returnerar en play-funktion.
+// Buffer-vakt + omstart vid snabbtryck, som vattenkylaren.
+// ─────────────────────────────────────────────────────────────
+export function createOneShotSound(object, listener, url, volume = 0.7) {
+  const sound = new THREE.Audio(listener)
+  sound.setLoop(false)
+  sound.setVolume(volume)
+  object.add(sound)
+  const loader = new THREE.AudioLoader()
+  let buffer = null
+  return () => {
+    if (sound.isPlaying) sound.stop()
+    if (buffer) { sound.setBuffer(buffer); sound.play() }
+    else loader.load(url, (b) => { buffer = b; sound.setBuffer(b); sound.play() })
   }
-  scribble(30, 78, 150, ink)
-  scribble(30, 98, 118, ink)
-  scribble(30, 118, 140, ink)
-
-  // två rutor med en pil emellan (flödesschema)
-  ctx.strokeStyle = blue
-  ctx.lineWidth = 3
-  ctx.strokeRect(300, 58, 70, 44)
-  ctx.strokeRect(300, 150, 70, 44)
-  ctx.beginPath(); ctx.moveTo(335, 102); ctx.lineTo(335, 150); ctx.stroke()
-  ctx.beginPath(); ctx.moveTo(330, 142); ctx.lineTo(335, 150); ctx.lineTo(340, 142); ctx.stroke()
-
-  // en liten uppåttrend
-  ctx.strokeStyle = green
-  ctx.lineWidth = 3
-  ctx.beginPath()
-  ctx.moveTo(408, 200); ctx.lineTo(438, 178); ctx.lineTo(464, 188); ctx.lineTo(490, 148)
-  ctx.stroke()
-
-  // röd ring runt något "viktigt"
-  ctx.strokeStyle = red
-  ctx.lineWidth = 3
-  ctx.beginPath(); ctx.ellipse(335, 80, 48, 30, 0, 0, Math.PI * 2); ctx.stroke()
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 })
 }
 
-// De Stijl-yta: vit grund, svart rutnät, några block i primärfärger.
-// Originalkomposition i stilen – inte en kopia av någon specifik tavla.
-export function deStijlFace() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 512
-  const ctx = canvas.getContext('2d')
+// ─────────────────────────────────────────────────────────────
+// Delad hjälpare: kopplar ett engångsljud till valfritt objekt.
+// Skiljer sig från radions loop-mönster på en punkt: setLoop(false)
+// – och restart istället för stapling om man hinner trycka igen.
+// ─────────────────────────────────────────────────────────────
+export function addWaterCoolerSound(cooler, listener) {
+  const sound = new THREE.Audio(listener)
+  sound.setLoop(false)
+  sound.setVolume(0.6)
+  cooler.add(sound) // harmlöst – Audio bryr sig inte om var den sitter
 
-  const white = '#f4f2ea', black = '#1a1a1a'
-  const red = '#c8102e', blue = '#16387a', yellow = '#f4c800'
+  const loader = new THREE.AudioLoader()
+  let buffer = null // buffer-vakt: ladda filen bara första gången
 
-  // vit grund
-  ctx.fillStyle = white
-  ctx.fillRect(0, 0, 512, 512)
-
-  // färgblock först – svarta linjer läggs ovanpå
-  ctx.fillStyle = red;    ctx.fillRect(360, 0, 152, 130)    // uppe till höger
-  ctx.fillStyle = blue;   ctx.fillRect(0, 330, 150, 182)    // nere till vänster
-  ctx.fillStyle = yellow; ctx.fillRect(360, 330, 152, 182)  // nere till höger
-
-  // svart rutnät (tjocka linjer = ifyllda rektanglar)
-  ctx.fillStyle = black
-  const lw = 16
-  ctx.fillRect(150 - lw / 2, 0, lw, 512)   // lodrät
-  ctx.fillRect(360 - lw / 2, 0, lw, 512)   // lodrät
-  ctx.fillRect(0, 130 - lw / 2, 512, lw)   // vågrät
-  ctx.fillRect(0, 330 - lw / 2, 512, lw)   // vågrät
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })
-}
-
-// Modernistisk/geometrisk yta – en lättare slumpad komposition.
-// Varje anrop ger en ny variant (som bokhyllan). Vill du låsa en
-// bestämd tavla i stället, byt slumpen mot parametrar/seed.
-export function modernFace() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 512
-  const ctx = canvas.getContext('2d')
-
-  const rand   = (min, max) => min + Math.random() * (max - min)
-  const choice = (arr) => arr[Math.floor(Math.random() * arr.length)]
-
-  // dämpad modernistisk palett + ett par grundtoner
-  const palette = ['#c8102e', '#16387a', '#f4c800', '#2e7d32', '#e07a1f', '#1a1a1a']
-  const grounds = ['#f4f2ea', '#ece7da', '#e8eaec']
-
-  // grund
-  ctx.fillStyle = choice(grounds)
-  ctx.fillRect(0, 0, 512, 512)
-
-  // 4–7 former: slumpvis rektangel, cirkel eller triangel
-  const shapeCount = Math.round(rand(4, 7))
-  for (let i = 0; i < shapeCount; i++) {
-    ctx.fillStyle = choice(palette)
-    const kind = choice(['rect', 'circle', 'triangle'])
-
-    if (kind === 'rect') {
-      const w = rand(60, 200), h = rand(60, 200)
-      ctx.fillRect(rand(0, 512 - w), rand(0, 512 - h), w, h)
-    } else if (kind === 'circle') {
-      const r = rand(40, 110)
-      ctx.beginPath()
-      ctx.arc(rand(r, 512 - r), rand(r, 512 - r), r, 0, Math.PI * 2)
-      ctx.fill()
+  cooler.userData.label = 'Drick vatten'
+  cooler.userData.onInteract = () => {
+    if (sound.isPlaying) sound.stop() // snabbtryck: börja om, inte lägg ovanpå
+    if (buffer) {
+      sound.setBuffer(buffer)
+      sound.play()
     } else {
-      const x = rand(60, 452), y = rand(60, 452), s = rand(70, 160)
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(x + s, y)
-      ctx.lineTo(x + rand(0, s), y - s)
-      ctx.closePath()
-      ctx.fill()
+      loader.load('/audio/drink.mp3', (loaded) => {
+        buffer = loaded
+        sound.setBuffer(buffer)
+        sound.play()
+      })
     }
   }
-
-  // ett par tunna svarta linjer som binder ihop kompositionen
-  ctx.strokeStyle = '#1a1a1a'
-  for (let i = 0; i < Math.round(rand(1, 3)); i++) {
-    ctx.lineWidth = rand(3, 9)
-    ctx.beginPath()
-    ctx.moveTo(rand(0, 512), rand(0, 512))
-    ctx.lineTo(rand(0, 512), rand(0, 512))
-    ctx.stroke()
-  }
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })
-}
-
-// ─────────────────────────────────────────────────────────────
-// Naivistiskt barnmotiv: hus på äng ELLER båt på vatten, med sol
-// och fåglar. Slumpat per anrop (modernFace-konventionen), men
-// motivet kan låsas: basicPaintingFace({ motif: 'house' | 'boat' }).
-// ─────────────────────────────────────────────────────────────
-export function basicPaintingFace({ motif } = {}) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 384
-  const ctx = canvas.getContext('2d')
-
-  const rand = (a, b) => a + Math.random() * (b - a)
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
-  if (!motif) motif = pick(['house', 'boat'])
-
-  // himmel
-  ctx.fillStyle = '#aee3f5'
-  ctx.fillRect(0, 0, 512, 384)
-
-  // sol med strålar (loop + trigonometri, OfficeChair-mönstret i 2D)
-  const sunX = rand(390, 450)
-  const sunY = rand(58, 95)
-  ctx.fillStyle = '#ffd94a'
-  ctx.strokeStyle = '#ffd94a'
-  ctx.lineWidth = 5
-  ctx.beginPath(); ctx.arc(sunX, sunY, 32, 0, Math.PI * 2); ctx.fill()
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + rand(-0.06, 0.06) // darrig barnhand
-    ctx.beginPath()
-    ctx.moveTo(sunX + Math.cos(a) * 40, sunY + Math.sin(a) * 40)
-    ctx.lineTo(sunX + Math.cos(a) * (52 + rand(0, 8)), sunY + Math.sin(a) * (52 + rand(0, 8)))
-    ctx.stroke()
-  }
-
-  // ett moln av tre överlappande cirklar
-  const cloudX = rand(80, 200)
-  const cloudY = rand(55, 90)
-  ctx.fillStyle = '#ffffff'
-  for (const [dx, dy, r] of [[-24, 4, 20], [0, -6, 26], [26, 4, 19]]) {
-    ctx.beginPath(); ctx.arc(cloudX + dx, cloudY + dy, r, 0, Math.PI * 2); ctx.fill()
-  }
-
-  // fåglar: klassiska "måsvingar" – två bågar per fågel
-  ctx.strokeStyle = '#3a3a3a'
-  ctx.lineWidth = 3
-  const birdCount = 2 + Math.floor(rand(0, 3))
-  for (let i = 0; i < birdCount; i++) {
-    const bx = rand(150, 400)
-    const by = rand(60, 150)
-    const w = rand(11, 17)
-    ctx.beginPath()
-    ctx.moveTo(bx - w, by)
-    ctx.quadraticCurveTo(bx - w / 2, by - w * 0.9, bx, by)
-    ctx.quadraticCurveTo(bx + w / 2, by - w * 0.9, bx + w, by)
-    ctx.stroke()
-  }
-
-  if (motif === 'house') {
-    // äng med vågig kant
-    ctx.fillStyle = '#8fce7a'
-    ctx.beginPath()
-    ctx.moveTo(0, 384); ctx.lineTo(0, 252)
-    for (let x = 0; x <= 512; x += 64) {
-      ctx.quadraticCurveTo(x + 32, 252 + rand(-12, 12), x + 64, 252)
-    }
-    ctx.lineTo(512, 384)
-    ctx.closePath(); ctx.fill()
-
-    // huset – hela gruppen lätt på sniskan (translate + rotate)
-    const hx = rand(140, 240)
-    ctx.save()
-    ctx.translate(hx, 268)
-    ctx.rotate(rand(-0.04, 0.04))
-    ctx.fillStyle = pick(['#d1493f', '#e5b13f', '#e8e2d2'])
-    ctx.fillRect(-55, -85, 110, 85)                     // kropp
-    ctx.fillStyle = '#8a4a33'
-    ctx.beginPath()                                      // tak
-    ctx.moveTo(-65, -85); ctx.lineTo(0, -140); ctx.lineTo(65, -85)
-    ctx.closePath(); ctx.fill()
-    ctx.fillStyle = '#5a3a28'
-    ctx.fillRect(-14, -42, 28, 42)                       // dörr
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(18, -70, 26, 26)                        // fönster
-    ctx.strokeStyle = '#5a3a28'
-    ctx.lineWidth = 2
-    ctx.strokeRect(18, -70, 26, 26)
-    ctx.beginPath()                                      // fönsterkors
-    ctx.moveTo(31, -70); ctx.lineTo(31, -44)
-    ctx.moveTo(18, -57); ctx.lineTo(44, -57)
-    ctx.stroke()
-    ctx.restore()
-
-    // blommor på ängen: streck-stjälk + kronprickar
-    for (let i = 0; i < 7; i++) {
-      const fx = rand(20, 492)
-      const fy = rand(300, 368)
-      ctx.strokeStyle = '#4c8a3f'
-      ctx.lineWidth = 2
-      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 14); ctx.stroke()
-      ctx.fillStyle = pick(['#e56a9a', '#f0f0f0', '#e5b13f'])
-      ctx.beginPath(); ctx.arc(fx, fy - 18, 5, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#ffd94a'
-      ctx.beginPath(); ctx.arc(fx, fy - 18, 2, 0, Math.PI * 2); ctx.fill()
-    }
-  } else {
-    // hav
-    ctx.fillStyle = '#4f9fd8'
-    ctx.fillRect(0, 240, 512, 144)
-
-    // båten – skrov, mast, segel, på sniskan förstås
-    const bx = rand(170, 300)
-    ctx.save()
-    ctx.translate(bx, 262)
-    ctx.rotate(rand(-0.05, 0.05))
-    ctx.fillStyle = '#7a4a2b'
-    ctx.beginPath()                                      // skrov (trapets)
-    ctx.moveTo(-70, 0); ctx.lineTo(70, 0)
-    ctx.lineTo(48, 26); ctx.lineTo(-48, 26)
-    ctx.closePath(); ctx.fill()
-    ctx.strokeStyle = '#5a3a28'
-    ctx.lineWidth = 4
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -95); ctx.stroke() // mast
-    ctx.fillStyle = pick(['#f0f0f0', '#e56a5a', '#ffd94a'])
-    ctx.beginPath()                                      // segel
-    ctx.moveTo(4, -92); ctx.lineTo(58, -18); ctx.lineTo(4, -14)
-    ctx.closePath(); ctx.fill()
-    ctx.restore()
-
-    // vågor: vita bågar
-    ctx.strokeStyle = '#cfe8f5'
-    ctx.lineWidth = 3
-    for (let i = 0; i < 6; i++) {
-      const wx = rand(20, 460)
-      const wy = rand(300, 370)
-      ctx.beginPath()
-      ctx.arc(wx, wy, rand(10, 18), Math.PI * 0.1, Math.PI * 0.9, true)
-      ctx.stroke()
-    }
-  }
-
-  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
-}
-
-// Bekvämlighetsfabrik: färdig inramad tavla i ett anrop.
-export function createBasicPainting({
-  width = 1.2, height = 0.9, motif, frameColor = 0x6b4426,
-} = {}) {
-  return createBoard({ width, height, frameColor, faceMaterial: basicPaintingFace({ motif }) })
-}
-
-// ─────────────────────────────────────────────────────────────
-// Anslagstavla: korkyta med slumpade lappar (post-its, ett foto,
-// nålar). Slumpas per anrop – varje tavla blir unik.
-// ─────────────────────────────────────────────────────────────
-export function bulletinFace() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 384
-  const ctx = canvas.getContext('2d')
-  const rand = (a, b) => a + Math.random() * (b - a)
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
-
-  // kork: varm grundton + tusentals småprickar (floorMaterial-tekniken)
-  ctx.fillStyle = '#b98d5f'
-  ctx.fillRect(0, 0, 512, 384)
-  for (let i = 0; i < 2600; i++) {
-    const shade = Math.random() < 0.5 ? '#8a6540' : '#cfa877'
-    ctx.fillStyle = shade
-    ctx.globalAlpha = rand(0.15, 0.4)
-    ctx.fillRect(rand(0, 512), rand(0, 384), rand(1, 3), rand(1, 3))
-  }
-  ctx.globalAlpha = 1
-
-  // en lapp: papper + textstreck + nål, allt i eget koordinatsystem
-  const paperColors = ['#f6e97a', '#f2b8c6', '#bcd9f0', '#f5f2e8', '#c9ecc4']
-  const drawNote = (x, y, w, h) => {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(rand(-0.12, 0.12)) // lappar hänger aldrig rakt
-    // diskret slagskugga gör att lappen "lyfter" från korken
-    ctx.fillStyle = 'rgba(0,0,0,0.18)'
-    ctx.fillRect(-w / 2 + 3, -h / 2 + 4, w, h)
-    ctx.fillStyle = pick(paperColors)
-    ctx.fillRect(-w / 2, -h / 2, w, h)
-    // klottrade textrader (whiteboardFace-tekniken)
-    ctx.strokeStyle = '#44403a'
-    ctx.lineWidth = 1.5
-    const rows = 2 + Math.floor(rand(0, 3))
-    for (let r = 0; r < rows; r++) {
-      const ry = -h / 2 + 14 + r * 11
-      ctx.beginPath()
-      ctx.moveTo(-w / 2 + 7, ry)
-      ctx.lineTo(-w / 2 + 7 + rand(w * 0.4, w * 0.75), ry + rand(-1.5, 1.5))
-      ctx.stroke()
-    }
-    // nålen: färgad knopp med ljusglimt
-    ctx.fillStyle = pick(['#c0392b', '#2b6cb0', '#2e7d32', '#b8860b'])
-    ctx.beginPath(); ctx.arc(0, -h / 2 + 5, 4.5, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'
-    ctx.beginPath(); ctx.arc(-1.4, -h / 2 + 3.6, 1.5, 0, Math.PI * 2); ctx.fill()
-    ctx.restore()
-  }
-
-  // ett "foto" – gråblå ram med himmel/mark-antydan
-  const drawPhoto = (x, y) => {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(rand(-0.1, 0.1))
-    ctx.fillStyle = 'rgba(0,0,0,0.18)'
-    ctx.fillRect(-37, -27, 78, 58)
-    ctx.fillStyle = '#f0ede4'
-    ctx.fillRect(-40, -30, 78, 58)
-    ctx.fillStyle = '#9fc4dd'
-    ctx.fillRect(-34, -24, 66, 30)
-    ctx.fillStyle = '#7f9472'
-    ctx.fillRect(-34, 6, 66, 16)
-    ctx.fillStyle = '#c0392b'
-    ctx.beginPath(); ctx.arc(-1, -26, 4.5, 0, Math.PI * 2); ctx.fill()
-    ctx.restore()
-  }
-
-  // 5–7 lappar + ett foto, i två luftiga rader (kluster, inte rutnät)
-  const count = 5 + Math.floor(rand(0, 3))
-  for (let i = 0; i < count; i++) {
-    drawNote(rand(70, 442), rand(70, 314), rand(58, 86), rand(52, 80))
-  }
-  drawPhoto(rand(120, 392), rand(100, 284))
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })
-}
-
-// Bekvämlighetsfabrik: färdig inramad anslagstavla i ett anrop.
-export function createBulletinBoard({ width = 1.2, height = 0.9, frameColor = 0x8a6a42 } = {}) {
-  return createBoard({ width, height, frameColor, faceMaterial: bulletinFace() })
-}
-</file>
-
-<file path="src/Corridor.js">
-import * as THREE from 'three'
-import { createSurveillanceCamera } from './Appliance.js'
-import { createBulletinBoard } from './Board.js'
-
-// Korridoren. OBS: origo = VÄRLDENS origo (placeras 0,0,0 i main.js),
-// eftersom korridorens väggar redan ligger i världskoordinater.
-export function createCorridor() {
-  const corridor = new THREE.Group()
-
-  // kamera på norra gaveln i östra benet, blickar söderut längs korridoren
-  const camera = createSurveillanceCamera()
-  camera.position.set(7, 2.55, -7.89) // väggen vänd mot +z → ingen rotation
-  corridor.add(camera)
-
-  // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
-  const board = createBulletinBoard()
-  board.position.set(6.11, 1.45, 2.5)
-  board.rotation.y = Math.PI / 2 // vänd ut i korridoren (+x)
-  corridor.add(board)
-
-  return corridor
-}
-</file>
-
-<file path="src/Door.js">
-import * as THREE from 'three'
-
-function wcSignMaterial() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 128
-  canvas.height = 128
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#dfe2e5'
-  ctx.fillRect(0, 0, 128, 128)
-  ctx.fillStyle = '#33343a'
-  // herr: huvud, kropp, ben
-  ctx.beginPath(); ctx.arc(40, 30, 10, 0, Math.PI * 2); ctx.fill()
-  ctx.fillRect(30, 44, 20, 34)
-  ctx.fillRect(31, 80, 7, 26)
-  ctx.fillRect(42, 80, 7, 26)
-  // dam: huvud, klänning (triangel), ben
-  ctx.beginPath(); ctx.arc(88, 30, 10, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath()
-  ctx.moveTo(88, 44); ctx.lineTo(70, 82); ctx.lineTo(106, 82)
-  ctx.closePath(); ctx.fill()
-  ctx.fillRect(80, 82, 6, 24)
-  ctx.fillRect(92, 82, 6, 24)
-  // skiljelinje
-  ctx.fillRect(62, 24, 3, 82)
-  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
-}
-
-// Dörr. Origo = GÅNGJÄRNSLINJEN vid golvet; bladet sträcker sig
-// längs lokala +X. Placera gruppen där gångjärnet ska sitta och
-// rotera så bladet spänner över öppningen. sign: 'wc' ger toalettskylt.
-export function createDoor({
-  width = 0.88, height = 2.05, thickness = 0.045,
-  color = 0xf0efe9, sign = null, ajar = 0.3,
-} = {}) {
-  const door = new THREE.Group()
-
-  const hinge = new THREE.Group()
-  door.add(hinge)
-
-  const leafMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), leafMat)
-  leaf.position.set(width / 2, height / 2, 0)
-  hinge.add(leaf)
-
-  const steel = new THREE.MeshStandardMaterial({
-    color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
-  for (const dz of [1, -1]) { // handtag på båda sidor
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8), steel)
-    handle.rotation.z = Math.PI / 2
-    handle.position.set(width - 0.1, 1.0, dz * (thickness / 2 + 0.02))
-    hinge.add(handle)
-    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), steel)
-    mount.rotation.x = Math.PI / 2
-    mount.position.set(width - 0.15, 1.0, dz * (thickness / 2 + 0.012))
-    hinge.add(mount)
-  }
-
-  if (sign === 'wc') {
-    const signMat = wcSignMaterial()
-    for (const dz of [1, -1]) {
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), signMat)
-      plate.position.set(width / 2, 1.6, dz * (thickness / 2 + 0.002))
-      plate.rotation.y = dz === 1 ? 0 : Math.PI
-      hinge.add(plate)
-    }
-  }
-
-// ── dörrens tillstånd och rörelse ──
-  const OPEN_ANGLE = -1.9 // nästan rakt upp mot väggen (negativ = inåt, som ajar)
-  let targetAngle = ajar  // börjar på glänt
-  hinge.rotation.y = ajar
-
-  door.userData = {
-    hinge,
-    isOpen: ajar !== 0,
-    label: 'Dörr',
-    onInteract: () => {
-      door.userData.isOpen = !door.userData.isOpen
-      targetAngle = door.userData.isOpen ? OPEN_ANGLE : 0
-      door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
-    },
-  }
-  door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
-
-  // animation: exponentiell dämpning mot målet (kamerazoomens formel)
-  leaf.onBeforeRender = () => {
-    const diff = targetAngle - hinge.rotation.y
-    if (Math.abs(diff) > 0.0005) {
-      hinge.rotation.y += diff * 0.1
-    }
-  }
-
-  door.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
-  return door
-}
-</file>
-
-<file path="src/GlassWall.js">
-import * as THREE from 'three'
-
-// Glasvägg/partition. Byggs längs sin lokala X-axel, centrerad i
-// origo, golvet vid y=0. Rotera vid placering om den ska löpa annan väg.
-// doorWidth: 0 ger en HEL vägg utan dörr.
-// Dörren är INTERAKTIV (Door.js-mönstret): rummet registrerar
-// wall.userData.door som interactable.
-export function createGlassWall({
-  width      = 4,
-  height     = 3,
-  doorWidth  = 1.4,
-  frameColor = 0x2b2b2b,
-  ajar       = -0.5, // startvinkel; 0 = stängd
-} = {}) {
-  const wall = new THREE.Group()
-
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: frameColor, metalness: 0.3, roughness: 0.6,
-  })
-
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0xaad4e5,
-    transparent: true,
-    opacity: 0.22,
-    roughness: 0.05,
-    metalness: 0,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  })
-
-  const t     = 0.06   // ramens djup (z-tjocklek)
-  const railH = 0.06   // höjd på golv-/taklist
-  const postW = 0.06   // bredd på lodposter
-  const doorH = 2.2
-  const halfW = width / 2
-  const halfD = doorWidth / 2
-
-  const addBox = (w, h, x, y) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), frameMat)
-    m.position.set(x, y, 0)
-    wall.add(m)
-  }
-  const addGlass = (w, h, x, y) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), glassMat)
-    m.position.set(x, y, 0)
-    wall.add(m)
-  }
-  const addPost = (x) => addBox(postW, height, x, height / 2)
-
-  // golv- och taklist över hela bredden + ändposter
-  addBox(width, railH, 0, railH / 2)
-  addBox(width, railH, 0, height - railH / 2)
-  addPost(-halfW); addPost(halfW)
-
-  // glaspartier indelade i rutor (~1,6 m)
-  const glassBottom = railH
-  const panelH = height - 2 * railH
-
-  const fillSection = (from, to) => {
-    const span = to - from
-    const panels = Math.max(1, Math.round(span / 1.6))
-    const panelW = span / panels
-    for (let i = 0; i < panels; i++) {
-      const x = from + panelW * (i + 0.5)
-      addGlass(panelW - postW, panelH, x, glassBottom + panelH / 2)
-      if (i > 0) addPost(from + panelW * i)
-    }
-  }
-
-  if (doorWidth > 0) {
-    // dörrposter, glas på var sida, transom och dörrblad
-    addPost(-halfD); addPost(halfD)
-    fillSection(-halfW, -halfD)
-    fillSection(halfD, halfW)
-
-    const transomH = (height - railH) - doorH
-    if (transomH > 0) addGlass(doorWidth, transomH, 0, doorH + transomH / 2)
-    addBox(doorWidth, railH, 0, doorH)
-
-    const hinge = new THREE.Group()
-    hinge.position.set(-halfD + postW / 2, 0, 0)
-    wall.add(hinge)
-
-    const leafW = doorWidth - postW
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH - 0.04, 0.02), glassMat)
-    leaf.position.set(leafW / 2, (doorH - 0.04) / 2, 0)
-    hinge.add(leaf)
-
-    const handle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.015, 0.015, 0.2, 8), frameMat
-    )
-    handle.position.set(leafW - 0.08, doorH / 2, 0.04)
-    hinge.add(handle)
-
-    // ── interaktion: Door.js-mönstret rakt av ──
-    // Kontraktet sitter på HINGEN, inte väggen: rummet registrerar
-    // wall.userData.door → prompt bara när man siktar på själva dörren.
-    const OPEN_ANGLE = -1.9
-    let targetAngle = ajar
-    hinge.rotation.y = ajar
-
-    hinge.userData = {
-      isOpen: ajar !== 0,
-      onInteract: () => {
-        hinge.userData.isOpen = !hinge.userData.isOpen
-        targetAngle = hinge.userData.isOpen ? OPEN_ANGLE : 0
-        hinge.userData.label = hinge.userData.isOpen ? 'Stäng glasdörren' : 'Öppna glasdörren'
-      },
-    }
-    hinge.userData.label = hinge.userData.isOpen ? 'Stäng glasdörren' : 'Öppna glasdörren'
-
-    // dämpad rörelse mot målet (samma formel som Door.js/kamerazoomen)
-    leaf.onBeforeRender = () => {
-      const diff = targetAngle - hinge.rotation.y
-      if (Math.abs(diff) > 0.0005) {
-        hinge.rotation.y += diff * 0.1
-      }
-    }
-
-    wall.userData.door = hinge
-  } else {
-    // ingen dörr: fyll hela spannet med glasrutor
-    fillSection(-halfW, halfW)
-  }
-
-  return wall
-}
-</file>
-
-<file path="src/Lamp.js">
-import * as THREE from 'three'
-
-export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } = {}) {
-  const lamp = new THREE.Group()
-  const frameMat = new THREE.MeshStandardMaterial({ color })
-
-  const baseH  = 0.04
-  const shadeH = 0.22
-  const bulbR  = 0.07
-
-  const shadeBottom = height - shadeH
-  const bulbY       = shadeBottom + 0.04
-  const stemBottom  = baseH
-  const stemTop     = bulbY
-  const stemH       = stemTop - stemBottom
-
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, baseH, 16), frameMat)
-  base.position.y = baseH / 2
-  lamp.add(base)
-
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, stemH, 16), frameMat)
-  stem.position.y = stemBottom + stemH / 2
-  lamp.add(stem)
-
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(bulbR, 16, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffe0b0, emissiveIntensity: 1 })
-  )
-  bulb.position.y = bulbY
-  lamp.add(bulb)
-
-  const shade = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.20, shadeH, 16, 1, true),
-    new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide })
-  )
-  shade.position.y = shadeBottom + shadeH / 2
-  lamp.add(shade)
-
-  // SpotLight: en ljuskon som pekar rakt ner, och som kastar skugga
-  // (color, intensity, distance, angle, penumbra, decay)
-  const light = new THREE.SpotLight(0xffe0b0, intensity, 6, Math.PI / 4, 0.4, 2)
-  light.position.y = bulbY
-  light.target.position.y = 0      // riktas mot golvet → lyser nedåt
-  light.castShadow = true
-  light.shadow.mapSize.set(1024, 1024) // skärpa på skuggan
-  light.shadow.bias = -0.0005          // motar bort "skugg-akne" (flimrande ränder)
-  lamp.add(light)
-  lamp.add(light.target)           // målet måste också ligga i scenen
-
-  // userData-kontraktet: exponera det rummet behöver kunna styra.
-  // light = själva ljuskällan, bulb = den glödande sfären (så att
-  // "glödtråden" kan slockna visuellt när ljuset släcks).
-  lamp.userData = { light, bulb }
-
-  return lamp
-}
-
-// ─────────────────────────────────────────────────────────────
-// Vägglampett. VÄGGOBJEKT: origo i baksidans mitt, växer ut i +z.
-// Skärmen är en öppen halvöppen kon; ljuset är skugglöst (billigt).
-// ─────────────────────────────────────────────────────────────
-export function createWallLamp({ color = 0x2b2b30, intensity = 5 } = {}) {
-  const lamp = new THREE.Group()
-  const metal = new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.4 })
-
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.02), metal)
-  plate.position.z = 0.01
-  lamp.add(plate)
-
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 8), metal)
-  arm.rotation.x = Math.PI / 2
-  arm.position.z = 0.09
-  lamp.add(arm)
-
-  // skärm: öppen kon (openEnded) med mynningen nedåt
-  const shade = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.045, 0.08, 0.1, 14, 1, true),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide })
-  )
-  shade.position.set(0, -0.02, 0.17)
-  lamp.add(shade)
-
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.028, 10, 10),
-    new THREE.MeshStandardMaterial({
-      color: 0xfff6e0, emissive: 0xffe9b8, emissiveIntensity: 1.2 })
-  )
-  bulb.position.set(0, -0.05, 0.17)
-  lamp.add(bulb)
-
-  // riktigt ljus – men UTAN skuggor (ljusbudget-regeln)
-  const light = new THREE.SpotLight(0xffe9c8, intensity, 5, Math.PI / 3, 0.6, 1.5)
-  light.position.set(0, -0.04, 0.17)
-  light.castShadow = false
-  lamp.add(light)
-  const target = new THREE.Object3D()
-  target.position.set(0, -1.5, 0.5) // nedåt och lätt ut från väggen (mot handfatet)
-  lamp.add(target)
-  light.target = target
-
-  lamp.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
-
-  // userData-kontraktet: exponera det rummet behöver kunna styra.
-  // light = själva ljuskällan, bulb = den glödande sfären (så att
-  // "glödtråden" kan slockna visuellt när ljuset släcks).
-  lamp.userData = { light, bulb }
-
-  return lamp
-}
-</file>
-
-<file path="src/WallBuilder.js">
-import * as THREE from 'three'
-
-const THICKNESS = 0.2
-const DOOR_HEIGHT = 2.1 // dörröppningens höjd; allt däröver blir överstycke
-
-// wallSpecs: lista av { x1, z1, x2, z2, doors?, material? }
-// varje vägg är axelriktad: z1===z2 (löper längs x) eller x1===x2 (löper längs z)
-// doors: [{ at, width }] där `at` är dörrens mittpunkt längs väggen
-export function buildWalls(wallSpecs, height, defaultMaterial) {
-  const group = new THREE.Group()
-
-  for (const spec of wallSpecs) {
-    const horizontal = spec.z1 === spec.z2
-    const material = spec.material || defaultMaterial
-    const from = horizontal ? Math.min(spec.x1, spec.x2) : Math.min(spec.z1, spec.z2)
-    const to   = horizontal ? Math.max(spec.x1, spec.x2) : Math.max(spec.z1, spec.z2)
-
-    const doors = (spec.doors || []).slice().sort((a, b) => a.at - b.at)
-
-    // 1) solida segment mellan dörröppningarna – fulla höjden
-    let cursor = from
-    const segments = []
-    for (const door of doors) {
-      const gapStart = door.at - door.width / 2
-      if (gapStart > cursor) segments.push([cursor, gapStart])
-      cursor = door.at + door.width / 2
-    }
-    if (to > cursor) segments.push([cursor, to])
-
-    for (const [start, end] of segments) {
-      const span = end - start
-      const mid = (start + end) / 2
-      const geometry = horizontal
-        ? new THREE.BoxGeometry(span, height, THICKNESS)
-        : new THREE.BoxGeometry(THICKNESS, height, span)
-      const wall = new THREE.Mesh(geometry, material)
-      wall.position.set(
-        horizontal ? mid : spec.x1,
-        height / 2,
-        horizontal ? spec.z1 : mid
-      )
-      group.add(wall)
-    }
-
-    // 2) överstycke ovanför varje dörr – från DOOR_HEIGHT upp till height
-    const lintelHeight = height - DOOR_HEIGHT
-    if (lintelHeight > 0) {
-      for (const door of doors) {
-        const geometry = horizontal
-          ? new THREE.BoxGeometry(door.width, lintelHeight, THICKNESS)
-          : new THREE.BoxGeometry(THICKNESS, lintelHeight, door.width)
-        const lintel = new THREE.Mesh(geometry, material)
-        lintel.position.set(
-          horizontal ? door.at : spec.x1,
-          DOOR_HEIGHT + lintelHeight / 2,
-          horizontal ? spec.z1 : door.at
-        )
-        group.add(lintel)
-      }
-    }
-  }
-
-  group.traverse((obj) => {
-    if (obj.isMesh) {
-      obj.castShadow = true
-      obj.receiveShadow = true
-    }
-  })
-
-  return group
-}
-</file>
-
-<file path="preview.html">
-<!doctype html>
-<html lang="sv">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Förhandsgranskning</title>
-  </head>
-  <body>
-    <script type="module" src="/src/preview.js"></script>
-  </body>
-</html>
-</file>
-
-<file path="src/SouthRoom.js">
-import * as THREE from 'three'
-import { createBookshelf } from './BookShelf.js'
-import { createCabinet } from './Cabinet.js'
-import { createPlant } from './Plant.js'
-import { createGlassWall } from './GlassWall.js'
-import { createTable } from './Table.js'
-import { createDesk } from './Desk.js'
-import { createLaptop } from './Laptop.js'
-import { createOfficeChair } from './OfficeChair.js'
-import { createBoard, whiteboardFace, deStijlFace, createBulletinBoard } from './Board.js'
-import { createScreen } from './Appliance.js'
-
-// Södra rummet. Origo i rummets mitt; placeras med set(0, 0, 14) i main.js.
-export function createSouthRoom() {
-  const room = new THREE.Group()
-
-  // ── östra delen: hyllor och skåp längs bortre väggen (−z) ──
-  const tallShelf = createBookshelf({ height: 2.5, width: 1.5 })
-  tallShelf.position.set(14, 0, 5.7)
-  tallShelf.rotation.y = Math.PI
-  room.add(tallShelf)
-
-  const shelf2 = createBookshelf({ height: 1.85, width: 1.4, depth: 0.45, color: 0x8a5a2b })
-  shelf2.position.set(18, 0, 5.7)
-  shelf2.rotation.y = Math.PI
-  room.add(shelf2)
-
-  const cabinet = createCabinet({ width: 1.6, height: 0.85, color: 0x6f4e37 })
-  cabinet.position.set(16, 0, 5.7)
-  cabinet.rotation.y = -Math.PI
-  room.add(cabinet)
-
-  const shelf4 = createBookshelf({ height: 1.85, width: 1.4, depth: 0.45, color: 0x8a5a2b })
-  shelf4.position.set(2, 0, 5.7)
-  shelf4.rotation.y = -Math.PI
-  room.add(shelf4)
-
-  const shelf3 = createBookshelf({ height: 1.85, width: 1.4, depth: 0.45, color: 0x8a5a2b })
-  shelf3.position.set(19.7, 0, 1.7)
-  shelf3.rotation.y = -Math.PI / 2
-  room.add(shelf3)
-
-  const plantByShelf = createPlant()
-  plantByShelf.position.set(4, 0, 5.7)
-  room.add(plantByShelf)
-
-  // ── västra delen: mötesrum bakom glasvägg ──
-  const glassWall = createGlassWall({ width: 12, height: 3, doorWidth: 1.4 })
-  glassWall.position.set(-6, 0, 0)
-  glassWall.rotation.y = Math.PI / 2
-  room.add(glassWall)
-
-  const table = createTable({ width: 4, depth: 2.3, height: 1, color: 0x5b4636 })
-  table.position.set(-13, 0, 0)
-  room.add(table)
-
-  const cornerPlant = createPlant()
-  cornerPlant.position.set(-18, 0, 4)
-  room.add(cornerPlant)
-
-  // skrivbordet vid norra väggen
-  const desk = createDesk({ monitor: false })
-  desk.position.set(4, 0, -5)
-  desk.rotation.y = Math.PI
-  room.add(desk)
-
-  const laptop = createLaptop()
-  laptop.position.set(4, 0.77, -5 + 0.11)
-  room.add(laptop)
-
-  // ── stolar runt mötesbordet ──
-  const tableX = -13               // bordets mitt (x)
-  const halfW = 2, halfD = 1.15    // bordets halva mått (width 4, depth 2.3)
-  const gap = 0.5                  // hur långt utanför kanten stolens mitt sitter
-
-  for (const dx of [-1, 0, 1]) {   // tre lägen längs långsidorna
-    const north = createOfficeChair()
-    north.position.set(tableX + dx, 0, halfD + gap)
-    north.rotation.y = Math.PI     // vänd mot −z, in mot bordet
-    room.add(north)
-
-    const south = createOfficeChair()
-    south.position.set(tableX + dx, 0, -halfD - gap) // default-riktning (+z) räcker
-    room.add(south)
-  }
-
-  // chefsstol vid västra kortändan, vänd in mot bordet (+x)
-  const boss = createOfficeChair({ backHeight: 0.9, armrests: true, color: 0x2a2a2a })
-  boss.position.set(tableX - halfW - gap, 0, 0)
-  boss.rotation.y = Math.PI / 2
-  room.add(boss)
-
-  // ── whiteboard på väggen bakom chefsstolen (västra väggen) ──
-  const whiteboard = createBoard({ width: 2.4, height: 1.2, faceMaterial: whiteboardFace() })
-  whiteboard.position.set(-19.85, 1.5, 0) // strax framför väggen, i ögonhöjd
-  whiteboard.rotation.y = Math.PI / 2      // ytan vänd in mot rummet (+x)
-  room.add(whiteboard)
-
-  // platt-TV i mötesrummet i South (västra väggen, ovanför whiteboarden vore trångt – ta norra):
-  const meetingTv = createScreen({ width: 1.4, mount: 'wall' })
-  meetingTv.position.set(-13, 1.7, -5.86)
-  room.add(meetingTv)
-
-  // anslagstavla på norra väggens östra del, nära hörnet
-  const bulletinBoard = createBulletinBoard()
-  bulletinBoard.position.set(12, 1.5, -5.86)
-  room.add(bulletinBoard)
-
-  // ── de Stijl-målning, till höger om ingången (norra väggen) ──
-  const painting = createBoard({ width: 1, height: 1, faceMaterial: deStijlFace() })
-  painting.position.set(-2.5, 1.6, -5.86) // norra väggens insida, i ögonhöjd
-  room.add(painting)                        // ytan vänd mot +z, in i rummet
-
-  room.userData.interactables = [glassWall.userData.door]
-  room.userData.obstacles = [glassWall]
-
-  return room
 }
 </file>
 
@@ -4398,6 +5116,503 @@ export function createWestRoom() {
 }
 </file>
 
+<file path="src/EastRoom.js">
+import * as THREE from 'three'
+import { createPlant, createFlower } from './Plant.js'
+import { createBoard, 
+  modernFace, 
+  deStijlFace,
+  createBulletinBoard } from './Board.js'
+import { createChair } from './Chair.js'
+import { createCabinet } from './Cabinet.js'
+import { createTable } from './Table.js'
+import { createWaterCooler, 
+  createRadio, 
+  createVendingMachine, 
+  createCoffeeMaker,
+  createWallClock,
+  createLightSwitch,
+  createScreen,
+  addWaterCoolerSound,
+  createOneShotSound
+ } from './Appliance.js'
+
+import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
+import { createGlassWall } from './GlassWall.js'
+import { createRug } from './Rug.js'
+import { createFloorStain, createTapeResidue, createMugRing } from './Spretigheter.js'
+import { createMug } from './DrinkingVessel.js'
+
+// Östra rummet. Origo i rummets mitt; placeras med set(14, 0, 0) i main.js.
+export function createEastRoom(audioListener) {
+  const room = new THREE.Group()
+
+  // planta i nordöstra hörnet
+  const plant = createPlant()
+  plant.position.set(4.5, 0, -6.5)
+  room.add(plant)
+
+  // modern målning på bortre väggen (−z), vänd in i rummet (+z)
+  const modernPainting = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
+  modernPainting.position.set(2, 1.2, -7.85)
+  room.add(modernPainting)
+
+  // litet bord med kaffebryggare till vänster om tavlan, norra väggen
+  const table1 = createTable({ width: 1.2, depth: 0.6, height: 0.9 })
+  table1.position.set(-2, 0, -7.5)
+  room.add(table1)
+
+  const coffeeMaker = createCoffeeMaker({width: 0.5})
+  coffeeMaker.position.set(table1.position.x, 0.91, table1.position.z)
+  room.add(coffeeMaker)
+
+  // ── bryggcykeln: tillståndsmaskin driven av klockan ──
+  // 'idle' → (I-tryck) → 'brewing' → (BREW_TIME har gått) → 'idle' + pling.
+  // Nivån är en FUNKTION av starttiden, inte en ackumulator – brygden
+  // fortsätter i världstid även när ingen tittar.
+  const { hotplate, led, coffee } = coffeeMaker.userData
+  const BREW_TIME = 14 // sekunder
+  const brew = { state: 'idle', start: 0 }
+  const playPling = createOneShotSound(coffeeMaker, audioListener, '/audio/pling.mp3')
+
+  coffeeMaker.userData.label = 'Kaffebryggare'
+  coffeeMaker.userData.onInteract = () => {
+    if (brew.state === 'brewing') return // tålamod – en brygd i taget
+    brew.state = 'brewing'
+    brew.start = performance.now() / 1000
+    coffee.scale.y = 0.06                          // kannan töms – ny brygd
+    hotplate.material.emissiveIntensity = 1.3      // plattan glöder upp
+    led.material.emissiveIntensity = 2.6           // lampan bränner: ARBETAR
+    coffeeMaker.userData.label = 'Brygger…'        // prompten berättar live
+  }
+
+  coffee.onBeforeRender = () => {
+    if (brew.state !== 'brewing') return
+    const elapsed = performance.now() / 1000 - brew.start
+    const progress = Math.min(elapsed / BREW_TIME, 1)
+    coffee.scale.y = 0.06 + 0.94 * progress // botten-origo: växer uppåt
+    if (progress >= 1) {
+      brew.state = 'idle'
+      hotplate.material.emissiveIntensity = 0.35 // tillbaka till varmhållning
+      led.material.emissiveIntensity = 1.4
+      coffeeMaker.userData.label = 'Kaffebryggare'
+      playPling()
+    }
+  }
+
+  // tomma kaffemuggar bredvid kaffebryggaren
+  const mug1 = createMug({ fillLevel: 0 })
+  mug1.position.set(table1.position.x - 0.4, 0.91, table1.position.z)
+  room.add(mug1)
+
+  const mug2 = createMug({ fillLevel: 0 })
+  mug2.position.set(table1.position.x - 0.4, 0.91, table1.position.z - 0.2)
+  room.add(mug2)
+
+  const mug3 = createMug({ fillLevel: 0 })
+  mug3.position.set(table1.position.x - 0.4, 0.99, table1.position.z - 0.2)
+  mug3.rotation.z = 0.45
+  room.add(mug3)
+
+  // kaffefläckar vid maskinen
+  const coffeStain = createFloorStain({ size: 0.4, kind: 'coffee' })
+  coffeStain.position.set(table1.position.x + 0.2, 0.01, table1.position.z + 1)
+  room.add(coffeStain)
+
+  const coffeStain2 = createFloorStain({ size: 0.7, kind: 'coffee' })
+  coffeStain2.position.set(table1.position.x - 0.2, 0.01, table1.position.z + 0.8)
+  room.add(coffeStain2)
+
+  // anslagstavla på västra väggen, söder om strömbrytaren
+  const bulletinBoard = createBulletinBoard()
+  bulletinBoard.position.set(-5.85, 1.5, 2.8)
+  bulletinBoard.rotation.y = Math.PI / 2 // vänd in i rummet (+x)
+  room.add(bulletinBoard)
+
+  // tejprester bredvid anslagstavlan
+  const tapeResidue = createTapeResidue()
+  tapeResidue.position.set(-5.86, 1.55, 3.9) // strax söder om anslagstavlan
+  tapeResidue.rotation.y = Math.PI / 2
+  room.add(tapeResidue)
+
+  // modern målning på östra väggen, mellan stolarna, vänd in mot rummet (−x)
+  const modernPainting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
+  modernPainting2.position.set(5.88, 1.2, 0)
+  modernPainting2.rotation.y = -Math.PI / 2
+  room.add(modernPainting2)
+
+  // två stolar på var sida av tavlan, vända mot rummet
+  const chair1 = createChair()
+  chair1.position.set(5.5, 0, 2)
+  chair1.rotation.y = -Math.PI / 2
+  room.add(chair1)
+
+  const chair2 = createChair()
+  chair2.position.set(5.5, 0, -2)
+  chair2.rotation.y = -Math.PI / 2
+  room.add(chair2)
+
+  // byrå vid södra väggen
+  const cabinet = createCabinet({ width: 2.6, height: 1.4, depth: 0.8 })
+  cabinet.position.set(0, 0, 7.5)
+  cabinet.rotation.y = Math.PI
+  room.add(cabinet)
+
+  // på byrån i East (byråns ovansida = 1.4):
+  const tv = createScreen({ width: 0.9, mount: 'stand' })
+  tv.position.set(0, 1.4, 7.5)
+  tv.rotation.y = Math.PI
+  room.add(tv)
+
+  // ── TV:n: kanalbyte (steg 1 – hårdkodad växling med I) ──
+  const tvFace = tv.userData.face
+
+  // ── Lumio Nytt: animerat ankare + rullande börsticker ──
+  // CCTV-tekniken (canvas + needsUpdate i onBeforeRender), men varje frame
+  // i stället för varje sekund – munnar och tickers rör sig kontinuerligt.
+  const newsCanvas = document.createElement('canvas')
+  newsCanvas.width = 256
+  newsCanvas.height = 144
+  const nctx = newsCanvas.getContext('2d')
+  const newsTex = new THREE.CanvasTexture(newsCanvas)
+  newsTex.colorSpace = THREE.SRGBColorSpace
+
+  const tickerText = 'LUMIO +2,4 %  •  KAFFE −8,1 %  •  GLASRUTOR AB +0,7 %  •  ' +
+    'VATTENKYLARE INTL +1,2 %  •  KORRIDOR & SON −0,3 %  •  '
+  nctx.font = 'bold 10px monospace'
+  const tickerWidth = nctx.measureText(tickerText).width // mät EN gång, vid bygget
+
+  const drawNews = () => {
+    const t = performance.now() / 1000
+
+    // studiofond + ankarpult
+    nctx.fillStyle = '#10263c'; nctx.fillRect(0, 0, 256, 144)
+    nctx.fillStyle = '#0b1d2e'; nctx.fillRect(0, 96, 256, 16)
+
+    // kavaj, skjorta, slips
+    nctx.fillStyle = '#232f3b'
+    nctx.beginPath()
+    nctx.moveTo(96, 112); nctx.lineTo(104, 82)
+    nctx.lineTo(152, 82); nctx.lineTo(160, 112)
+    nctx.closePath(); nctx.fill()
+    nctx.fillStyle = '#d8d3c8'; nctx.fillRect(122, 82, 12, 14)
+    nctx.fillStyle = '#8e2f2f'; nctx.fillRect(126, 82, 4, 22)
+
+    // huvud + hår
+    nctx.fillStyle = '#d9a878'
+    nctx.beginPath(); nctx.ellipse(128, 58, 17, 20, 0, 0, Math.PI * 2); nctx.fill()
+    nctx.fillStyle = '#3a2e24'
+    nctx.beginPath(); nctx.ellipse(128, 47, 17, 11, 0, Math.PI, 0); nctx.fill()
+
+    // ögon – blinkar ett kort slag var ~4:e sekund
+    if ((t % 4.3) < 0.15) {
+      nctx.fillStyle = '#222'
+      nctx.fillRect(118, 56, 7, 1.5); nctx.fillRect(131, 56, 7, 1.5)
+    } else {
+      nctx.fillStyle = '#fff'
+      nctx.beginPath(); nctx.ellipse(122, 56, 3.2, 2.4, 0, 0, Math.PI * 2); nctx.fill()
+      nctx.beginPath(); nctx.ellipse(134, 56, 3.2, 2.4, 0, 0, Math.PI * 2); nctx.fill()
+      nctx.fillStyle = '#222'
+      nctx.beginPath(); nctx.arc(122, 56, 1.4, 0, Math.PI * 2); nctx.fill()
+      nctx.beginPath(); nctx.arc(134, 56, 1.4, 0, Math.PI * 2); nctx.fill()
+    }
+
+    // munnen: två otaktade sinusvågor = tal, inte metronom
+    const open = Math.max(0.15, Math.abs(Math.sin(t * 8.7)) * Math.abs(Math.sin(t * 2.1)))
+    nctx.fillStyle = '#6e2f2a'
+    nctx.beginPath(); nctx.ellipse(128, 70, 5, 1 + open * 4, 0, 0, Math.PI * 2); nctx.fill()
+
+    // topplist + DIREKT-prick (CCTV:ns REC-blink, återbrukad)
+    nctx.fillStyle = '#1d4d78'; nctx.fillRect(0, 0, 256, 22)
+    nctx.font = 'bold 13px monospace'
+    nctx.textAlign = 'left'
+    nctx.fillStyle = '#fff'
+    nctx.fillText('LUMIO NYTT', 8, 16)
+    if (Math.floor(t) % 2 === 0) {
+      nctx.fillStyle = '#e74c3c'
+      nctx.beginPath(); nctx.arc(196, 11, 4, 0, Math.PI * 2); nctx.fill()
+      nctx.font = 'bold 10px monospace'
+      nctx.fillText('DIREKT', 206, 15)
+    }
+
+    // tickern: texten TVÅ gånger, förskjutna en textbredd → sömlös loop
+    nctx.fillStyle = '#b52f2f'; nctx.fillRect(0, 112, 256, 20)
+    nctx.font = 'bold 10px monospace'
+    nctx.fillStyle = '#fff'
+    const x = -((t * 40) % tickerWidth) // 40 px/s
+    nctx.fillText(tickerText, x, 125)
+    nctx.fillText(tickerText, x + tickerWidth, 125)
+  }
+
+  // rita bara när nyhetskanalen faktiskt är på – annars no-op
+  tvFace.onBeforeRender = () => {
+    if (channels[channel].tex === newsTex) {
+      drawNews()
+      newsTex.needsUpdate = true
+    }
+  }
+
+
+  // kanal 0 = testbilden som REDAN sitter i materialet – återbrukad, inte ombyggd
+  const channels = [
+    { name: 'Av', tex: null },
+    { name: 'Testbild', tex: tvFace.material.map }, // återbrukad, som förut
+    { name: 'Lumio Nytt', tex: newsTex },
+  ]
+  let channel = 1 // skärmen visar redan testbilden när världen byggs
+
+  function setChannel(i) {
+    channel = (i + channels.length) % channels.length
+    const tex = channels[channel].tex
+    tvFace.material.map = tex
+    tvFace.material.emissiveMap = tex
+    if (tex) {
+      tvFace.material.color.set(0xffffff)   // texturen filtrerar vitt ljus – som designat
+      tvFace.material.emissiveIntensity = 0.85
+    } else {
+      tvFace.material.color.set(0x0a0a0c)   // "Av": släck båda lamporna,
+      tvFace.material.emissiveIntensity = 0 // annars lyser rutan VIT
+    }
+    tvFace.material.needsUpdate = true // null↔textur byter shader – nu är flaggan på riktigt
+  }
+
+  tv.userData.label = 'TV'
+  tv.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 0.3, 1.15), // en dryg meter ut, i panelhöjd
+    targetLocal: new THREE.Vector3(0, 0.3, 0),
+  }
+  tv.userData.menuHtml = () => {
+    const rows = channels.map((c, i) =>
+      `<div style="color:${i === channel ? '#2ecc71' : '#aaa'};">` +
+      `${i === channel ? '▶ ' : '&nbsp;&nbsp; '}${i}. ${c.name}</div>`
+    ).join('')
+    return `<div style="color:#888; font-size:14px; letter-spacing:2px;">` +
+      `TV — ↑/↓ byt kanal, siffra väljer, I stäng</div>` + rows
+  }
+  tv.userData.onFocusKey = (event) => {
+    if (event.key === 'ArrowUp')   { setChannel(channel - 1); return true }
+    if (event.key === 'ArrowDown') { setChannel(channel + 1); return true }
+    if (/^[0-9]$/.test(event.key) && Number(event.key) < channels.length) {
+      setChannel(Number(event.key))
+      return true
+    }
+    return false
+  }
+
+  // ── inglasad kökshörna i sydöst ──
+  // kakel golv-till-tak på BÅDA väggarna, från glaset ända in i hörnet
+  const tiledWallSouth = createTiledWall({ width: 3.48, height: 3 })
+  tiledWallSouth.position.set(4.14, 1.5, 7.88) // spänner x 2.4–5.88
+  tiledWallSouth.rotation.y = Math.PI
+  room.add(tiledWallSouth)
+
+  const tiledWallEast = createTiledWall({ width: 3.44, height: 3 })
+  tiledWallEast.position.set(5.87, 1.5, 6.16) // spänner z 4.44–7.88
+  tiledWallEast.rotation.y = -Math.PI / 2
+  room.add(tiledWallEast)
+
+  // pentry längs södra väggen
+  const kitchenette = createKitchenette({ width: 2.4 })
+  kitchenette.position.set(4.2, 0, 7.55)
+  kitchenette.rotation.y = Math.PI
+  room.add(kitchenette)
+
+  // kylskåp på östra väggen inne i köksdelen
+  const fridge = createFridge()
+  fridge.position.set(5.5, 0, 5.6)
+  fridge.rotation.y = -Math.PI / 2
+  room.add(fridge)
+
+  // glasvägg med dörr, tvärs över rummet framför pentryt (löper i x-led)
+  const kitchenGlassFront = createGlassWall({ width: 3.5, doorWidth: 1.4 })
+  kitchenGlassFront.position.set(4.15, 0, 4.4) // spänner x 2.4–5.9
+  room.add(kitchenGlassFront)
+
+  // hel glasvägg utan dörr som stänger långsidan (löper i z-led)
+  const kitchenGlassSide = createGlassWall({ width: 3.44, doorWidth: 0 })
+  kitchenGlassSide.position.set(2.4, 0, 6.16) // spänner z 4.44–7.88
+  kitchenGlassSide.rotation.y = Math.PI / 2
+  room.add(kitchenGlassSide)
+
+  // bord med stolar i nordöstra hörnet, radio på bordet
+  const table2 = createTable({ width: 2.5, depth: 1.4, height: 0.9 })
+  table2.position.set(2, 0, -4)
+  table2.rotation.y = Math.PI / 2
+  room.add(table2)
+
+  const chair3 = createChair({height: 1.1})
+  chair3.position.set(table2.position.x + 0.65, 0, table2.position.z - 0.65)
+  chair3.rotation.y = -Math.PI / 2
+  room.add(chair3)
+
+  const chair4 = createChair({height: 1.1})
+  chair4.position.set(table2.position.x + 0.65, 0, table2.position.z + 0.65)
+  chair4.rotation.y = -Math.PI / 2
+  room.add(chair4)
+
+  const chair5 = createChair({height: 1.1})
+  chair5.position.set(table2.position.x - 0.65, 0, table2.position.z + 0.65)
+  chair5.rotation.y = Math.PI / 1.6
+  room.add(chair5)
+
+  const chair6 = createChair({height: 1.1})
+  chair6.position.set(table2.position.x - 0.65, 0, table2.position.z - 0.65)
+  chair6.rotation.y = Math.PI / 2.3
+  room.add(chair6)
+
+  const radio = createRadio()
+  radio.position.set(table2.position.x - 0.45, 0.91, table2.position.z + 1)
+  radio.rotation.y = Math.PI / 0.26
+  room.add(radio)
+
+  // liten blomma på bordet, bakom radion
+  const tableFlower = createFlower({
+    height: 0.35, petalCount: 6, petalColor: 0xd85f8c,
+  })
+  tableFlower.position.set(table2.position.x + 0.1, 0.91, table2.position.z)
+  room.add(tableFlower)
+
+  // fläckar från muggar på bordet
+  const mugRing = createMugRing()
+  mugRing.position.set(table2.position.x - 0.15, 0.904, table2.position.z + 0.15)
+  room.add(mugRing)
+
+  // bord vid västra väggen
+  const table = createTable({ width: 2.5, depth: 1.4, height: 0.9 })
+  table.position.set(-4, 0, 4)
+  table.rotation.y = Math.PI / 2
+  room.add(table)
+
+  // de Stijl-tavla liggande på bordet (naket plan – ram behövs inte plant)
+  const deStijlPainting = createBoard({ width: 1.0, height: 0.6, frame: false, faceMaterial: deStijlFace() })
+  deStijlPainting.position.set(-4, 0.91, 4)
+  deStijlPainting.rotation.x = -Math.PI / 2 // platt på bordet
+  deStijlPainting.rotation.z = Math.PI / 7  // vänd mot rummet
+  room.add(deStijlPainting)
+
+  // klocka ovanför dörren, på västra väggen
+  const wallClock = createWallClock({radius: 0.37})
+  wallClock.position.set(-5.8, 2.5, 0)
+  wallClock.rotation.y = Math.PI / 2
+  room.add(wallClock)
+
+  // strömbrytare på västra väggen, vid dörren
+  const lightSwitch = createLightSwitch()
+  lightSwitch.position.set(-5.9, 1.3, 1)
+  lightSwitch.rotation.y = Math.PI / 2
+  room.add(lightSwitch)
+
+  // vattenkylare vid västra väggen vänd mot rummets mitt
+  const waterCooler = createWaterCooler({ height: 1.5 })
+  waterCooler.position.set(-4.5, 0, -6.5)
+  waterCooler.rotation.y = Math.PI / 3.9
+  room.add(waterCooler)
+
+  addWaterCoolerSound(waterCooler, audioListener)
+
+  // vending machines vid västra väggen: snacks + dryck sida vid sida
+  const vendingMachine = createVendingMachine({ width: 1.2, height: 2.2, depth: 0.6 })
+  vendingMachine.position.set(-5.5, 0, -3)
+  vendingMachine.rotation.y = Math.PI / 2
+  room.add(vendingMachine)
+
+  const drinkMachine = createVendingMachine({
+    width: 1.0, height: 2.0, depth: 0.6, color: 0x2456a8, label: 'DRYCK',
+  })
+  drinkMachine.position.set(-5.5, 0, -1.5)
+  drinkMachine.rotation.y = Math.PI / 2
+  room.add(drinkMachine)
+
+  // ── mattor ──
+  // stor matta under radiobordet med stolarna
+  const rug1 = createRug({ width: 3.8, depth: 3.6, style: 'border' })
+  rug1.position.set(2, 0.008, -4)
+  room.add(rug1)
+
+  // avlång matta från automaterna till köket
+  const rug2 = createRug({ width: 1.6, depth: 6.9, style: 'stripes' })
+  rug2.position.set(-1.3, 0.008, -0.9)
+  rug2.rotation.z = Math.PI / 4
+  room.add(rug2)
+
+  // matta under bordet vid västra väggen
+  const rug3 = createRug({ width: 2.6, depth: 3.0, style: 'blocks' })
+  rug3.position.set(-4, 0.008, 4)
+  room.add(rug3)
+
+ // ── radions interaktion: cykla Av → Jazz → Klassiskt → Hiss → Av ──
+  const stations = [
+    { name: 'Av', file: null },
+    { name: 'Jazz FM', file: '/audio/jazz.mp3' },
+    { name: 'Klassiskt', file: '/audio/classic.mp3' },
+    { name: 'Hisskanalen', file: '/audio/hissmusik.mp3' },
+  ]
+
+const speaker = new THREE.Audio(audioListener)
+  radio.add(speaker) // harmlöst – Audio bryr sig inte om var den sitter
+
+  const audioLoader = new THREE.AudioLoader()
+  const buffers = {} // cache: fil → avkodat ljud, laddas först vid behov
+
+  function playStation(file) {
+    if (speaker.isPlaying) speaker.stop()
+    if (!file) return
+    const start = (buffer) => {
+      speaker.setBuffer(buffer)
+      speaker.setLoop(true)
+      speaker.setVolume(0.6)
+      speaker.play()
+    }
+    if (buffers[file]) start(buffers[file])
+    else audioLoader.load(file, (buffer) => { buffers[file] = buffer; start(buffer) })
+  }
+
+  const { needle, tuningKnob, dialX, stationOffsets } = radio.userData
+  radio.userData.station = 0
+  radio.userData.stationNames = stations.map((s) => s.name)
+  radio.userData.label = 'Radio'
+
+  // sätter station s: ljud + visare + ratt (anropas av menyn i main.js)
+  radio.userData.setStation = (s) => {
+    radio.userData.station = s
+    playStation(stations[s].file)
+    const offset = s === 0 ? -0.4 * 0.34 : stationOffsets[s - 1]
+    needle.position.x = dialX + offset
+    tuningKnob.rotation.z -= Math.PI / 3
+  }
+
+  // närbildsläget, uttryckt i radions LOKALA koordinater:
+  // kameran 1 m framför och strax över, blicken på urtavlan
+  radio.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 0.5, 1.0),
+    targetLocal: new THREE.Vector3(0, 0.18, 0),
+  }
+
+  // fokuskontraktet: radion äger sin egen meny och sina egna tangenter
+  const stepStation = (dir) => {
+    const n = stations.length
+    radio.userData.setStation((radio.userData.station + dir + n) % n)
+  }
+  radio.userData.menuHtml = () => {
+    const cur = radio.userData.station
+    return `<div style="color:#888; font-size:14px; letter-spacing:2px;">RADIO — ▲▼ byt, I stäng</div>` +
+      stations.map((s, i) =>
+        `<div style="${i === cur ? 'color:#ffd75e;' : 'color:#999;'}">` +
+        `${i === cur ? '▶ ' : '&nbsp;&nbsp;'}${s.name}</div>`).join('')
+  }
+  radio.userData.onFocusKey = (event) => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { stepStation(-1); return true }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { stepStation(1); return true }
+    return false
+  }
+
+  room.userData.interactables = [radio, kitchenGlassFront.userData.door, waterCooler, tv, coffeeMaker]
+  room.userData.obstacles = [kitchenGlassFront, kitchenGlassSide]
+
+  return room
+}
+</file>
+
 <file path="src/NorthRoom.js">
 import * as THREE from 'three'
 import { createDesk } from './Desk.js'
@@ -4407,27 +5622,38 @@ import { createLamp } from './Lamp.js'
 import { createPlant } from './Plant.js'
 import { createBoard, deStijlFace, modernFace, whiteboardFace } from './Board.js'
 import { createGlassWall } from './GlassWall.js'
-import { createPrinter, createServerRack, createWallClock, createKeypad, createWaterCooler } from './Appliance.js'
+import { createPrinter, createServerRack, createWallClock, createKeypad, createWaterCooler, addWaterCoolerSound } from './Appliance.js'
 import { createBookshelf } from './Bookshelf.js'
 import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
 import { createRug } from './Rug.js'
 import { createTable } from './Table.js'
-import { createWallScribble, createFloorStain } from './Spretigheter.js'
+import { createWallScribble, 
+         createFloorStain, 
+         createMugRing,
+         createPaperBall } from './Spretigheter.js'
 import { createMug } from './DrinkingVessel.js'
 import { createScreen } from './Appliance.js'
+import { createWastebasket } from './Wastebasket.js'
+import { createLurker } from './Lurker.js'
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
 // HUD-koordinater = lokala koordinater med z − 14.
-export function createNorthRoom() {
+export function createNorthRoom(audioListener) {
   const room = new THREE.Group()
 
+  // skrivbord stol med dator vid tech-ingången
   const desk = createDesk()
-  desk.position.set(-4, 0, -1)
+  desk.position.set(-4, 0, 1)
   room.add(desk)
 
-  const mirror = createMirror(4.4, 2.2)
+  const guardChair = createOfficeChair()
+  guardChair.position.set(-4, 0, 2.3)
+  guardChair.rotation.y = Math.PI / 1.6
+  room.add(guardChair)
+
+  const mirror = createMirror({ width: 6, height: 2 })
   mirror.position.set(0, 1.25, -5.88) // platt mot bortre väggen
   room.add(mirror)
 
@@ -4511,7 +5737,7 @@ export function createNorthRoom() {
   room.add(officeChair4)
 
   // whiteboard på norra väggen framför skrivborden
-  const whiteboard = createBoard({ width: 2.4, height: 1.2, faceMaterial: whiteboardFace() })
+  const whiteboard = createBoard({ width: 3.1, height: 2.2, faceMaterial: whiteboardFace() })
   whiteboard.position.set(10.88, 1.5, -5.88) // strax framför väggen, i ögonhöjd
   room.add(whiteboard)
 
@@ -4536,6 +5762,7 @@ export function createNorthRoom() {
 
   const waterCooler = createWaterCooler()
   waterCooler.position.set(0, 0.81, 0) // skivans ovansida (höjd 0.8 + skiva)
+  addWaterCoolerSound(waterCooler, audioListener)
 
   waterCoolerStation.add(coolerTable)
   waterCoolerStation.add(waterCooler)
@@ -4545,7 +5772,7 @@ export function createNorthRoom() {
   room.add(waterCoolerStation)
 
 
-  const plant = createPlant()
+  const plant = createPlant({height: 1.75})
   plant.position.set(18, 0, -4) // nordöstra hörnet
   room.add(plant)
 
@@ -4575,6 +5802,31 @@ export function createNorthRoom() {
   cctv.rotation.y = 0.5 // vriden ut från norra väggen, in mot teknikrummet
   room.add(cctv)
 
+  // ── monitorn står AVSTÄNGD tills teknikrummet öppnas (TV:ns Av-teknik) ──
+  const cctvFace = cctv.userData.face
+  cctvFace.material.color.set(0x0a0a0c)
+  cctvFace.material.emissiveIntensity = 0
+
+  // uppstart: sprak + blinkande tändning, sen stabil bild, sen uppträdandet
+  const powerOnCctv = () => {
+    const mat = cctvFace.material
+    cctv.userData.lurker.boot() // spraket i själva bilden
+    let flickers = 6
+    const flick = () => {
+      const on = mat.emissiveIntensity === 0
+      mat.emissiveIntensity = on ? 0.85 : 0
+      mat.color.set(on ? 0xffffff : 0x0a0a0c)
+      if (--flickers > 0) setTimeout(flick, 60 + Math.random() * 160)
+      else {
+        mat.emissiveIntensity = 0.85 // stabil –
+        mat.color.set(0xffffff)
+        setTimeout(() => cctv.userData.lurker.play(), 3000) // – i tre sekunder.
+      }
+    }
+    flick()
+  }
+
+
   // planta i sydvästra hörnet (createPlant tar inga parametrar ännu)
   const plant2 = createPlant()
   plant2.position.set(-18, 0, 4)
@@ -4599,9 +5851,14 @@ export function createNorthRoom() {
   const doorInteract = techDoor.userData.onInteract
   techDoor.userData.locked = true
   techDoor.userData.label = 'Låst – ange kod på panelen'
+  let cctvAwakened = false
   techDoor.userData.onInteract = () => {
     if (techDoor.userData.locked) return // rycker i handtaget: inget händer
     doorInteract()
+    if (!cctvAwakened) {
+      cctvAwakened = true // spelas EN gång – skräck tål inte repris
+      setTimeout(powerOnCctv, 2500) // spelaren hinner kliva in i rummet
+    }
   }
 
   const CODE = '1984' // övervakningskontorets självklara val
@@ -4725,321 +5982,95 @@ export function createNorthRoom() {
   scribbleTech.rotation.y = Math.PI / 2 // vänd mot +x
   room.add(scribbleTech)
 
-  room.userData.obstacles = [glassWall, glassWall2]
-  room.userData.interactables = [glassWall.userData.door,keypad]
+  const wastebasket = createWastebasket({ height: 0.4 })
+  wastebasket.position.set(-14.6, 0, -4.9)
+  room.add(wastebasket)
 
-  return room
-}
-</file>
+  // missarna på golvet – samma format
+  const paper1 = createPaperBall({ size: 0.16 })  
+  paper1.position.set(-14.6, 0, -3.9)
+  room.add(paper1)
 
-<file path="src/EastRoom.js">
-import * as THREE from 'three'
-import { createPlant, createFlower } from './Plant.js'
-import { createBoard, 
-  modernFace, 
-  deStijlFace,
-  createBulletinBoard } from './Board.js'
-import { createChair } from './Chair.js'
-import { createCabinet } from './Cabinet.js'
-import { createTable } from './Table.js'
-import { createWaterCooler, 
-  createRadio, 
-  createVendingMachine, 
-  createCoffeeMaker,
-  createWallClock,
-  createLightSwitch,
-  createScreen
- } from './Appliance.js'
+  const paper2 = createPaperBall({ size: 0.13 })  
+  paper2.position.set(-15.6, 0, -4.2)
+  room.add(paper2)
 
-import { createKitchenette, createTiledWall, createFridge } from './WhiteGoods.js'
-import { createGlassWall } from './GlassWall.js'
-import { createRug } from './Rug.js'
-import { createFloorStain } from './Spretigheter.js'
-import { createMug } from './DrinkingVessel.js'
+  // ...och en som faktiskt träffade: vilar i korgens öppning
+  const paper3 = createPaperBall({ size: 0.28 })
+  paper3.position.set(-14.6, 0.42, -4.9)
+  room.add(paper3)
 
-// Östra rummet. Origo i rummets mitt; placeras med set(14, 0, 0) i main.js.
-export function createEastRoom(audioListener) {
-  const room = new THREE.Group()
+  // ── spegelskrämmen: LÅST SCEN (cinematic) ──
+  // Positionstriggad: kameran tar över, buildup.wav (4 s) stiger,
+  // gestalten står i spegeln, blicken tänds, suset klipps – borta.
+  const lurker = createLurker()
+  lurker.position.set(0, 0, 5.6) // dörröppningen, world z ≈ −8.4
+  lurker.rotation.y = Math.PI
+  lurker.visible = false
+  room.add(lurker)
 
-  // planta i nordöstra hörnet
-  const plant = createPlant()
-  plant.position.set(4.5, 0, -6.5)
-  room.add(plant)
+  // regissören: osynlig punkt som äger scenens kameravinkel (fokuskontraktet,
+  // precis som radion – men cinematic: kan inte avbrytas med I/Escape)
+  const director = new THREE.Group()
+  director.position.set(0, 0, 0) // rummets mitt
+  director.userData.cinematic = true
+  director.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 1.6, 0),      // ögonhöjd mitt i rummet...
+    targetLocal: new THREE.Vector3(0, 1.25, -5.88), // ...blicken rakt in i spegeln
+  }
+  room.add(director)
 
-  // modern målning på bortre väggen (−z), vänd in i rummet (+z)
-  const modernPainting = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  modernPainting.position.set(2, 1.2, -7.85)
-  room.add(modernPainting)
-
-  // litet bord med kaffebryggare till vänster om tavlan, norra väggen
-  const table1 = createTable({ width: 1.2, depth: 0.6, height: 0.9 })
-  table1.position.set(-2, 0, -7.5)
-  room.add(table1)
-
-  const coffeeMaker = createCoffeeMaker({width: 0.5})
-  coffeeMaker.position.set(table1.position.x, 0.91, table1.position.z)
-  room.add(coffeeMaker)
-
-  // tomma kaffemuggar bredvid kaffebryggaren
-  const mug1 = createMug({ fillLevel: 0 })
-  mug1.position.set(table1.position.x - 0.4, 0.91, table1.position.z)
-  room.add(mug1)
-
-  const mug2 = createMug({ fillLevel: 0 })
-  mug2.position.set(table1.position.x - 0.4, 0.91, table1.position.z - 0.2)
-  room.add(mug2)
-
-  const mug3 = createMug({ fillLevel: 0 })
-  mug3.position.set(table1.position.x - 0.4, 0.99, table1.position.z - 0.2)
-  mug3.rotation.z = 0.45
-  room.add(mug3)
-
-  // kaffefläckar vid maskinen
-  const coffeStain = createFloorStain({ width: 0.4, depth: 0.3, color: 0x3b2a1c })
-  coffeStain.position.set(table1.position.x + 0.2, 0.01, table1.position.z + 1)
-  room.add(coffeStain)
-
-  const coffeStain2 = createFloorStain({ width: 0.7, depth: 0.2, color: 0x3b2a1c })
-  coffeStain2.position.set(table1.position.x - 0.2, 0.01, table1.position.z + 0.8)
-  room.add(coffeStain2)
-
-  // anslagstavla på västra väggen, söder om strömbrytaren
-  const bulletinBoard = createBulletinBoard()
-  bulletinBoard.position.set(-5.85, 1.5, 2.8)
-  bulletinBoard.rotation.y = Math.PI / 2 // vänd in i rummet (+x)
-  room.add(bulletinBoard)
-
-  // modern målning på östra väggen, mellan stolarna, vänd in mot rummet (−x)
-  const modernPainting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  modernPainting2.position.set(5.88, 1.2, 0)
-  modernPainting2.rotation.y = -Math.PI / 2
-  room.add(modernPainting2)
-
-  // två stolar på var sida av tavlan, vända mot rummet
-  const chair1 = createChair()
-  chair1.position.set(5.5, 0, 2)
-  chair1.rotation.y = -Math.PI / 2
-  room.add(chair1)
-
-  const chair2 = createChair()
-  chair2.position.set(5.5, 0, -2)
-  chair2.rotation.y = -Math.PI / 2
-  room.add(chair2)
-
-  // byrå vid södra väggen
-  const cabinet = createCabinet({ width: 2.6, height: 1.4, depth: 0.8 })
-  cabinet.position.set(0, 0, 7.5)
-  cabinet.rotation.y = Math.PI
-  room.add(cabinet)
-
-  // på byrån i East (byråns ovansida = 1.4):
-  const tv = createScreen({ width: 0.9, mount: 'stand' })
-  tv.position.set(0, 1.4, 7.5)
-  tv.rotation.y = Math.PI
-  room.add(tv)
-
-  // ── inglasad kökshörna i sydöst ──
-  // kakel golv-till-tak på BÅDA väggarna, från glaset ända in i hörnet
-  const tiledWallSouth = createTiledWall({ width: 3.48, height: 3 })
-  tiledWallSouth.position.set(4.14, 1.5, 7.88) // spänner x 2.4–5.88
-  tiledWallSouth.rotation.y = Math.PI
-  room.add(tiledWallSouth)
-
-  const tiledWallEast = createTiledWall({ width: 3.44, height: 3 })
-  tiledWallEast.position.set(5.87, 1.5, 6.16) // spänner z 4.44–7.88
-  tiledWallEast.rotation.y = -Math.PI / 2
-  room.add(tiledWallEast)
-
-  // pentry längs södra väggen
-  const kitchenette = createKitchenette({ width: 2.4 })
-  kitchenette.position.set(4.2, 0, 7.55)
-  kitchenette.rotation.y = Math.PI
-  room.add(kitchenette)
-
-  // kylskåp på östra väggen inne i köksdelen
-  const fridge = createFridge()
-  fridge.position.set(5.5, 0, 5.6)
-  fridge.rotation.y = -Math.PI / 2
-  room.add(fridge)
-
-  // glasvägg med dörr, tvärs över rummet framför pentryt (löper i x-led)
-  const kitchenGlassFront = createGlassWall({ width: 3.5, doorWidth: 1.4 })
-  kitchenGlassFront.position.set(4.15, 0, 4.4) // spänner x 2.4–5.9
-  room.add(kitchenGlassFront)
-
-  // hel glasvägg utan dörr som stänger långsidan (löper i z-led)
-  const kitchenGlassSide = createGlassWall({ width: 3.44, doorWidth: 0 })
-  kitchenGlassSide.position.set(2.4, 0, 6.16) // spänner z 4.44–7.88
-  kitchenGlassSide.rotation.y = Math.PI / 2
-  room.add(kitchenGlassSide)
-
-  // bord med stolar i nordöstra hörnet, radio på bordet
-  const table2 = createTable({ width: 2.5, depth: 1.4, height: 0.9 })
-  table2.position.set(2, 0, -4)
-  table2.rotation.y = Math.PI / 2
-  room.add(table2)
-
-  const chair3 = createChair({height: 1.4})
-  chair3.position.set(table2.position.x + 0.65, 0, table2.position.z - 0.65)
-  chair3.rotation.y = -Math.PI / 2
-  room.add(chair3)
-
-  const chair4 = createChair({height: 1.4})
-  chair4.position.set(table2.position.x + 0.65, 0, table2.position.z + 0.65)
-  chair4.rotation.y = -Math.PI / 2
-  room.add(chair4)
-
-  const chair5 = createChair({height: 1.4})
-  chair5.position.set(table2.position.x - 0.65, 0, table2.position.z + 0.65)
-  chair5.rotation.y = Math.PI / 1.6
-  room.add(chair5)
-
-  const chair6 = createChair({height: 1.4})
-  chair6.position.set(table2.position.x - 0.65, 0, table2.position.z - 0.65)
-  chair6.rotation.y = Math.PI / 2.3
-  room.add(chair6)
-
-  const radio = createRadio()
-  radio.position.set(table2.position.x - 0.45, 0.91, table2.position.z + 1)
-  radio.rotation.y = Math.PI / 0.26
-  room.add(radio)
-
-  // liten blomma på bordet, bakom radion
-  const tableFlower = createFlower({
-    height: 0.35, petalCount: 6, petalColor: 0xd85f8c,
+  // ljudet FÖRLADDAS vid bygget – en synkkritisk scen får inte
+  // vänta på nätet (därav inte lazy-hjälparen createOneShotSound)
+  const buildup = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/buildup.wav', (b) => {
+    buildup.setBuffer(b)
+    buildup.setVolume(0.9)
   })
-  tableFlower.position.set(table2.position.x + 0.1, 0.91, table2.position.z)
-  room.add(tableFlower)
 
-  // bord vid västra väggen
-  const table = createTable({ width: 2.5, depth: 1.4, height: 0.9 })
-  table.position.set(-4, 0, 4)
-  table.rotation.y = Math.PI / 2
-  room.add(table)
+  let mirrorScare = 'armed' // 'armed' | 'playing' | 'done'
+  let sceneTime = 0
+  const SCENE_LEN = 4 // = klippets längd
 
-  // de Stijl-tavla liggande på bordet (naket plan – ram behövs inte plant)
-  const deStijlPainting = createBoard({ width: 1.0, height: 0.6, frame: false, faceMaterial: deStijlFace() })
-  deStijlPainting.position.set(-4, 0.91, 4)
-  deStijlPainting.rotation.x = -Math.PI / 2 // platt på bordet
-  deStijlPainting.rotation.z = Math.PI / 7  // vänd mot rummet
-  room.add(deStijlPainting)
+  room.userData.onFrame = (player, delta, cutscene) => {
+    if (mirrorScare === 'done') return
 
-  // klocka ovanför dörren, på västra väggen
-  const wallClock = createWallClock({radius: 0.37})
-  wallClock.position.set(-5.8, 2.5, 0)
-  wallClock.rotation.y = Math.PI / 2
-  room.add(wallClock)
-
-  // strömbrytare på västra väggen, vid dörren
-  const lightSwitch = createLightSwitch()
-  lightSwitch.position.set(-5.9, 1.3, 1)
-  lightSwitch.rotation.y = Math.PI / 2
-  room.add(lightSwitch)
-
-  // vattenkylare vid västra väggen vänd mot rummets mitt
-  const waterCooler = createWaterCooler({ height: 1.5 })
-  waterCooler.position.set(-4.5, 0, -6.5)
-  waterCooler.rotation.y = Math.PI / 3.9
-  room.add(waterCooler)
-
-  // vending machines vid västra väggen: snacks + dryck sida vid sida
-  const vendingMachine = createVendingMachine({ width: 1.2, height: 2.2, depth: 0.6 })
-  vendingMachine.position.set(-5.5, 0, -3)
-  vendingMachine.rotation.y = Math.PI / 2
-  room.add(vendingMachine)
-
-  const drinkMachine = createVendingMachine({
-    width: 1.0, height: 2.0, depth: 0.6, color: 0x2456a8, label: 'DRYCK',
-  })
-  drinkMachine.position.set(-5.5, 0, -1.5)
-  drinkMachine.rotation.y = Math.PI / 2
-  room.add(drinkMachine)
-
-  // ── mattor ──
-  // stor matta under radiobordet med stolarna
-  const rug1 = createRug({ width: 3.8, depth: 3.6, style: 'border' })
-  rug1.position.set(2, 0.008, -4)
-  room.add(rug1)
-
-  // avlång matta från automaterna till köket
-  const rug2 = createRug({ width: 1.6, depth: 6.9, style: 'stripes' })
-  rug2.position.set(-1.3, 0.008, -0.9)
-  rug2.rotation.z = Math.PI / 4
-  room.add(rug2)
-
-  // matta under bordet vid västra väggen
-  const rug3 = createRug({ width: 2.6, depth: 3.0, style: 'blocks' })
-  rug3.position.set(-4, 0.008, 4)
-  room.add(rug3)
-
- // ── radions interaktion: cykla Av → Jazz → Klassiskt → Hiss → Av ──
-  const stations = [
-    { name: 'Av', file: null },
-    { name: 'Jazz FM', file: '/audio/jazz.mp3' },
-    { name: 'Klassiskt', file: '/audio/classic.mp3' },
-    { name: 'Hisskanalen', file: '/audio/hissmusik.mp3' },
-  ]
-
-const speaker = new THREE.Audio(audioListener)
-  radio.add(speaker) // harmlöst – Audio bryr sig inte om var den sitter
-
-  const audioLoader = new THREE.AudioLoader()
-  const buffers = {} // cache: fil → avkodat ljud, laddas först vid behov
-
-  function playStation(file) {
-    if (speaker.isPlaying) speaker.stop()
-    if (!file) return
-    const start = (buffer) => {
-      speaker.setBuffer(buffer)
-      speaker.setLoop(true)
-      speaker.setVolume(0.6)
-      speaker.play()
+    if (mirrorScare === 'armed') {
+      const p = player.position // triggerzon: mellan dörr och spegel, närmre spegeln
+      if (p.z < -15 && p.z > -19 && Math.abs(p.x) < 2.5 && buildup.buffer) {
+        mirrorScare = 'playing'
+        sceneTime = 0
+        cutscene.enter(director)
+        buildup.play()
+        lurker.visible = true
+        lurker.userData.eyeMat.emissiveIntensity = 0 // silhuett först
+      }
+    } else if (mirrorScare === 'playing') {
+      sceneTime += delta
+      // närmandet: CCTV-approachens kvantiserade kliv, fast i 3D.
+      // 6 hack från dörren (z 5.6) till ~2.5 m bakom spelaren (z ≈ 3.5... nej:)
+      // spelaren står vid world z≈−15 → lokalt z≈1; stopp 2.5 m bakom = lokalt ~3.5
+      const progress = Math.min(sceneTime / SCENE_LEN, 1)
+      const steps = Math.floor(progress * 6) / 6
+      lurker.position.z = 5.6 - steps * 3.7 // sex kliv, dörr → tätt bakom ryggen
+      lurker.rotation.y = Math.PI + Math.sin(performance.now() / 1000 * 1.1) * 0.06
+      if (sceneTime > 2.6) lurker.userData.eyeMat.emissiveIntensity = 1.6 // blicken tänds
+      if (sceneTime >= SCENE_LEN) { // suset klipps tvärt – och den är borta
+        lurker.visible = false
+        cutscene.exit()
+        mirrorScare = 'done'
+      }
     }
-    if (buffers[file]) start(buffers[file])
-    else audioLoader.load(file, (buffer) => { buffers[file] = buffer; start(buffer) })
   }
 
-  const { needle, tuningKnob, dialX, stationOffsets } = radio.userData
-  radio.userData.station = 0
-  radio.userData.stationNames = stations.map((s) => s.name)
-  radio.userData.label = 'Radio'
-
-  // sätter station s: ljud + visare + ratt (anropas av menyn i main.js)
-  radio.userData.setStation = (s) => {
-    radio.userData.station = s
-    playStation(stations[s].file)
-    const offset = s === 0 ? -0.4 * 0.34 : stationOffsets[s - 1]
-    needle.position.x = dialX + offset
-    tuningKnob.rotation.z -= Math.PI / 3
-  }
-
-  // närbildsläget, uttryckt i radions LOKALA koordinater:
-  // kameran 1 m framför och strax över, blicken på urtavlan
-  radio.userData.focus = {
-    cameraLocal: new THREE.Vector3(0, 0.5, 1.0),
-    targetLocal: new THREE.Vector3(0, 0.18, 0),
-  }
-
-  // fokuskontraktet: radion äger sin egen meny och sina egna tangenter
-  const stepStation = (dir) => {
-    const n = stations.length
-    radio.userData.setStation((radio.userData.station + dir + n) % n)
-  }
-  radio.userData.menuHtml = () => {
-    const cur = radio.userData.station
-    return `<div style="color:#888; font-size:14px; letter-spacing:2px;">RADIO — ▲▼ byt, I stäng</div>` +
-      stations.map((s, i) =>
-        `<div style="${i === cur ? 'color:#ffd75e;' : 'color:#999;'}">` +
-        `${i === cur ? '▶ ' : '&nbsp;&nbsp;'}${s.name}</div>`).join('')
-  }
-  radio.userData.onFocusKey = (event) => {
-    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { stepStation(-1); return true }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { stepStation(1); return true }
-    return false
-  }
-
-  room.userData.interactables = [radio, kitchenGlassFront.userData.door]
-  room.userData.obstacles = [kitchenGlassFront, kitchenGlassSide]
+  room.userData.obstacles = [
+  glassWall, glassWall2,
+  // möbler: stoppar spelaren, ignoreras av kameran
+  desk, desk2, desk3, desk4, desk5, desk6,
+  cabinet, bookshelf, serverRack,
+  waterCoolerStation,
+]
+  room.userData.interactables = [glassWall.userData.door, keypad, waterCooler]
 
   return room
 }
@@ -5091,7 +6122,7 @@ scene.add(floorplan)
 
 // rummen – var och en byggd kring sin egen mitt, placerad på sin plats i världen
 const rooms = [
-  [createNorthRoom(),   0, -14],
+  [createNorthRoom(audioListener),   0, -14],
   [createSouthRoom(),   0,  14],
   [createEastRoom(audioListener), 14, 0],
   [createWestRoom(),  -14,   0],
@@ -5109,9 +6140,11 @@ for (const [room, x, z] of rooms) {
 // inte klämmas mot ytor man ser rakt igenom.
 const colliders = [floorplan]
 const obstacles = []
+const frameHooks = [] // rummens puls: körs varje frame, oavsett vad som syns
 for (const [room] of rooms) {
   if (room.userData.colliders) colliders.push(...room.userData.colliders)
   if (room.userData.obstacles) obstacles.push(...room.userData.obstacles)
+  if (room.userData.onFrame) frameHooks.push(room.userData.onFrame)
 }
 const playerColliders = [...colliders, ...obstacles]
 
@@ -5131,7 +6164,7 @@ scene.add(directionalLight)
 
 // spelaren
 const player = new Player()
-player.position.set(12, 0, 12)
+player.position.set(3.5, 0, -17)
 player.rotation.y = 50
 scene.add(player)
 
@@ -5236,7 +6269,7 @@ function enterFocus(obj) {
   focusTargetPos.copy(obj.userData.focus.targetLocal)
   obj.localToWorld(focusTargetPos)
   renderFocusMenu()
-  focusMenu.style.display = 'block'
+  focusMenu.style.display = obj.userData.menuHtml ? 'block' : 'none' // cinematics har ingen meny
   prompt.style.display = 'none'
 }
 
@@ -5245,8 +6278,11 @@ function exitFocus() {
   focusMenu.style.display = 'none'
 }
 
+const cutscene = { enter: enterFocus, exit: exitFocus } // regi-API till rummen
+
 window.addEventListener('keydown', (event) => {
   if (focusMode) {
+    if (focusMode.userData.cinematic) return // låst scen: inga tangenter biter
     if (event.key === 'i' || event.key === 'I' || event.key === 'Escape') {
       exitFocus()
       return
@@ -5290,6 +6326,7 @@ function animate() {
 
   const delta = clock.getDelta()
 player.update(delta, focusMode ? noKeys : keys, playerColliders)
+for (const hook of frameHooks) hook(player, delta, cutscene)
 
   hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
                 + `z: ${player.position.z.toFixed(2)}\n`
@@ -5305,7 +6342,7 @@ player.update(delta, focusMode ? noKeys : keys, playerColliders)
   const desiredDist = toCamera.length()
   toCamera.normalize()
   cameraRay.set(cameraTarget, toCamera)
-  const camHits = cameraRay.intersectObjects(playerColliders, true)
+  const camHits = cameraRay.intersectObjects(colliders, true)
 
   let camDist = desiredDist
   if (camHits.length > 0 && camHits[0].distance < desiredDist) {

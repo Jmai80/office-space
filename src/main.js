@@ -247,6 +247,7 @@ function animate() {
 
   const delta = clock.getDelta()
 player.update(delta, focusMode ? noKeys : keys, playerColliders)
+
 for (const hook of frameHooks) hook(player, delta, cutscene)
 
   hud.textContent = `x: ${player.position.x.toFixed(2)}\n`

@@ -15,11 +15,13 @@ import { createTable } from './Table.js'
 import { createWallScribble, 
          createFloorStain, 
          createMugRing,
-         createPaperBall } from './Spretigheter.js'
+         createPaperBall,
+        createPostIt } from './Spretigheter.js'
 import { createMug } from './DrinkingVessel.js'
 import { createScreen } from './Appliance.js'
 import { createWastebasket } from './Wastebasket.js'
 import { createLurker } from './Lurker.js'
+
 
 // Norra rummet. Byggs kring sin egen origo (rummets mitt);
 // placeras i världen från main.js med set(0, 0, -14).
@@ -31,6 +33,20 @@ export function createNorthRoom(audioListener) {
   const desk = createDesk()
   desk.position.set(-4, 0, 1)
   room.add(desk)
+
+  // post-it i skärmens nedre högra hörn – tropen alla känner igen
+  const codeNote = createPostIt()
+  desk.userData.screen.add(codeNote)
+  codeNote.position.set(0.18, 0.13, 0.024)
+
+  // fokus: skärmen går att granska – lappen är läsbar först då.
+  // Återbrukar fokuskontraktet rakt av; ingen menuHtml = ren tittscen.
+  const guardScreen = desk.userData.screen
+  guardScreen.userData.label = 'Titta närmare'
+  guardScreen.userData.focus = {
+    cameraLocal: new THREE.Vector3(0, 0.2, 0.55),  // en halvmeter framför panelen
+    targetLocal: new THREE.Vector3(0.06, 0.17, 0), // blicken dras mot lappens hörn
+  }
 
   const guardChair = createOfficeChair()
   guardChair.position.set(-4, 0, 2.3)
@@ -303,7 +319,7 @@ export function createNorthRoom(audioListener) {
   room.add(desk2)
 
   const printer = createPrinter()
-  printer.position.set(-15, 0.7, -5.3)
+  printer.position.set(-15, 0.77, -5.3)
   room.add(printer)
 
   const serverRack = createServerRack({width: 1.6, depth: 0.6, height: 1.8 })
@@ -431,6 +447,12 @@ export function createNorthRoom(audioListener) {
       }
     } else if (mirrorScare === 'playing') {
       sceneTime += delta
+      // närmandet: CCTV-approachens kvantiserade kliv, fast i 3D.
+      // 6 hack från dörren (z 5.6) till ~2.5 m bakom spelaren (z ≈ 3.5... nej:)
+      // spelaren står vid world z≈−15 → lokalt z≈1; stopp 2.5 m bakom = lokalt ~3.5
+      const progress = Math.min(sceneTime / SCENE_LEN, 1)
+      const steps = Math.floor(progress * 6) / 6
+      lurker.position.z = 5.6 - steps * 3.7 // sex kliv, dörr → tätt bakom ryggen
       lurker.rotation.y = Math.PI + Math.sin(performance.now() / 1000 * 1.1) * 0.06
       if (sceneTime > 2.6) lurker.userData.eyeMat.emissiveIntensity = 1.6 // blicken tänds
       if (sceneTime >= SCENE_LEN) { // suset klipps tvärt – och den är borta
@@ -448,7 +470,7 @@ export function createNorthRoom(audioListener) {
   cabinet, bookshelf, serverRack,
   waterCoolerStation,
 ]
-  room.userData.interactables = [glassWall.userData.door, keypad, waterCooler]
+  room.userData.interactables = [glassWall.userData.door, keypad, waterCooler, guardScreen]
 
   return room
 }

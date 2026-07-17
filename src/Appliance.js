@@ -1324,31 +1324,11 @@ export function createOneShotSound(object, listener, url, volume = 0.7) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Delad hjälpare: kopplar ett engångsljud till valfritt objekt.
-// Skiljer sig från radions loop-mönster på en punkt: setLoop(false)
-// – och restart istället för stapling om man hinner trycka igen.
+// Vattenkylare = engångsljud + interaktion. All buffer-logik
+// bor numera i createOneShotSound; detta är bara wiring.
 // ─────────────────────────────────────────────────────────────
 export function addWaterCoolerSound(cooler, listener) {
-  const sound = new THREE.Audio(listener)
-  sound.setLoop(false)
-  sound.setVolume(0.6)
-  cooler.add(sound) // harmlöst – Audio bryr sig inte om var den sitter
-
-  const loader = new THREE.AudioLoader()
-  let buffer = null // buffer-vakt: ladda filen bara första gången
-
+  const play = createOneShotSound(cooler, listener, '/audio/drink.mp3', 0.6)
   cooler.userData.label = 'Drick vatten'
-  cooler.userData.onInteract = () => {
-    if (sound.isPlaying) sound.stop() // snabbtryck: börja om, inte lägg ovanpå
-    if (buffer) {
-      sound.setBuffer(buffer)
-      sound.play()
-    } else {
-      loader.load('/audio/drink.mp3', (loaded) => {
-        buffer = loaded
-        sound.setBuffer(buffer)
-        sound.play()
-      })
-    }
-  }
+  cooler.userData.onInteract = play
 }

@@ -237,3 +237,45 @@ export function createPaperBall({ size = 0.06 } = {}) {
   ball.castShadow = true
   return ball
 }
+
+// ── post-it: gul lapp med handskriven text – fastklistrad, lite snett ──
+// Till skillnad från dekalerna är lappen OGENOMSKINLIG (papper, inte bläck):
+// vanligt material, ingen polygonOffset – den sitter 2 mm FRAMFÖR ytan.
+export function createPostIt({ size = 0.076, text = 'BYT\nKODEN!!', color = '#f2d75c' } = {}) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+
+  // papperet: fyll HELA ytan (canvas städar aldrig sig själv)
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, 256, 256)
+  // svag skugga nertill – lappen buktar ut från ytan
+  const shade = ctx.createLinearGradient(0, 190, 0, 256)
+  shade.addColorStop(0, 'rgba(0,0,0,0)')
+  shade.addColorStop(1, 'rgba(0,0,0,0.12)')
+  ctx.fillStyle = shade
+  ctx.fillRect(0, 190, 256, 66)
+
+  // handskriften: cursive-fallback + lätt lutning = penna, inte print
+  ctx.translate(128, 128)
+  ctx.rotate(-0.04)
+  ctx.fillStyle = '#2a2a33'
+  ctx.font = 'bold 44px "Segoe Print", "Comic Sans MS", cursive'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const lines = text.split('\n')
+  lines.forEach((line, i) => {
+    ctx.fillText(line, 0, (i - (lines.length - 1) / 2) * 52, 220)
+  })
+
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+
+  const note = new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })
+  )
+  note.rotation.z = rand(-0.14, 0.14) // ingen människa klistrar rakt
+  return note
+}
