@@ -48,11 +48,48 @@ function wallDecal(width, height, material) {
 }
 
 // ── väggklotter: darriga pennstreck + ibland en smiley eller spiral ──
-export function createWallScribble({ width = 0.6, height = 0.5 } = {}) {
+export function createWallScribble({ width = 0.6, height = 0.5, text } = {}) {
   const inks = ['#1f3a8a', '#222222', '#8a2f2f'] // blå, svart, urblekt röd
   const material = decalMaterial(256, 220, (ctx, w, h) => {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
+    // ── textläge: klottrad LÄSBAR text istället för abstrakta rader ──
+    // Varje tecken ritas för sig med eget darr och egen lutning –
+    // fillText på hela strängen ser ut som print, inte som en hand.
+    if (text) {
+      const ink = pick(inks)
+      ctx.fillStyle = ink
+      ctx.strokeStyle = ink
+      ctx.globalAlpha = rand(0.7, 0.9)
+      ctx.font = 'bold 64px "Segoe Print", "Comic Sans MS", cursive'
+      ctx.textBaseline = 'middle'
+      const chars = [...text]
+      const widths = chars.map((c) => ctx.measureText(c).width)
+      const total = widths.reduce((a, b) => a + b, 0)
+      let x = (w - total) / 2
+      for (let i = 0; i < chars.length; i++) {
+        ctx.save()
+        ctx.translate(x + widths[i] / 2, h / 2 + rand(-5, 5))
+        ctx.rotate(rand(-0.09, 0.09))
+        ctx.fillText(chars[i], -widths[i] / 2, 0)
+        ctx.restore()
+        x += widths[i]
+      }
+      // darrigt dubbelstreck under (muggringens kontrastknep i strecktappning)
+      ctx.lineWidth = rand(3, 5)
+      for (const dy of [0, 5]) {
+        ctx.beginPath()
+        let ux = (w - total) / 2 - 8
+        ctx.moveTo(ux, h / 2 + 42 + dy + rand(-3, 3))
+        while (ux < (w + total) / 2 + 8) {
+          ux += rand(18, 30)
+          ctx.lineTo(ux, h / 2 + 42 + dy + rand(-4, 4))
+        }
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+      return // ← textläget slutar HÄR; abstrakt-koden nedanför rör inte detta läge
+    }
 
     // 2–4 klottrade "textrader"
     const lines = 2 + Math.floor(rand(0, 3))

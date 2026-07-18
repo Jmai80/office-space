@@ -243,6 +243,12 @@ export function createNorthRoom(audioListener) {
   keypad.position.set(-7, 1.2, -0.9)
   keypad.rotation.y = Math.PI/2
   room.add(keypad)
+  // klotter med whiteboardpenna på glaset, strax bortom keypaden –
+  // tredje pilen mot koden, skriven av någon som redan var trött på den
+  const codeScribble = createWallScribble({ width: 0.5, height: 0.4, text: '1984?' })
+  codeScribble.position.set(-6.985, 1.5, -1.7)
+  codeScribble.rotation.y = Math.PI / 2 // samma håll som keypaden (+x)
+  room.add(codeScribble)
 
   // ── kodpanelen: dörr med villkor ──
   // Låset bor i RUMMET: dörrens onInteract lindas in i en vakt.
