@@ -23,6 +23,35 @@ const camera = new THREE.PerspectiveCamera(
 const audioListener = new THREE.AudioListener()
 camera.add(audioListener)
 
+// ── rumstonen: kontorets ventilation, alltid på ──
+// Global THREE.Audio (inte positionell) – tonen ÄR rummet, den kommer
+// inte från en punkt. Loopar sömlöst; volymen är vår framtida duckningsratt.
+const ambience = new THREE.Audio(audioListener)
+new THREE.AudioLoader().load('/audio/kontorston.wav', (buffer) => {
+  ambience.setBuffer(buffer)
+  ambience.setLoop(true)
+  ambience.setVolume(0.35)
+})
+
+// Regi-ratt: mjuk ramp av rumstonens nivå. Exponeras via lyssnarens
+// userData så att rummen (som redan får audioListener) kan ducka tonen
+// utan att main.js vet varför – samma dumhet som blueprintsen.
+audioListener.userData.ambienceLevel = (target, seconds) => {
+  const g = ambience.gain.gain
+  const ctx = THREE.AudioContext.getContext()
+  g.cancelScheduledValues(ctx.currentTime)
+  g.setValueAtTime(g.value, ctx.currentTime)
+  g.linearRampToValueAtTime(target, ctx.currentTime + seconds)
+}
+
+// Webbläsare vägrar spela ljud före första användargesten. Första
+// tangenttrycket duger – lyssnaren är INTE once, för bufferten kan
+// vara oladdad vid första trycket; vakten gör senare tryck ofarliga.
+window.addEventListener('keydown', () => {
+  THREE.AudioContext.getContext().resume()
+  if (ambience.buffer && !ambience.isPlaying) ambience.play()
+})
+
 // renderaren
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setSize(window.innerWidth, window.innerHeight)
@@ -68,6 +97,22 @@ for (const [room] of rooms) {
   if (room.userData.onFrame) frameHooks.push(room.userData.onFrame)
 }
 const playerColliders = [...colliders, ...obstacles]
+// ── regi över rumsgränser: teknikdörrens första öppning väcker köket ──
+// North vet ÖGONBLICKET, East äger BRYGGAREN – main.js är den enda som
+// känner båda, alltså bor kopplingen här. OBS: index i rooms-listan –
+// ändras listans ordning måste dessa två rader följa med.
+const northRoom = rooms[0][0]
+const eastRoom = rooms[2][0]
+northRoom.userData.onTechDoorOpened = () => {
+  // CCTV-sekvensen tar ~17,5 s från dörröppningen; brygden startar vid
+  // 20 s och plingar 14 s senare – när spelaren just börjat andas ut.
+  setTimeout(() => eastRoom.userData.startBrew?.(), 20000)
+
+  // CCTV-sekvensens slut armerar korridorskymten – samma mönster som ovan:
+// North ropar, korridoren erbjuder, main.js knyter. (Index 5 = corridor!)
+const corridorRing = rooms[5][0]
+northRoom.userData.onCctvDone = () => corridorRing.userData.armGlimpse?.()
+}
 
 // allt som spelaren kan interagera med
 const interactables = []
@@ -247,6 +292,7 @@ function animate() {
 
   const delta = clock.getDelta()
 player.update(delta, focusMode ? noKeys : keys, playerColliders)
+
 
 for (const hook of frameHooks) hook(player, delta, cutscene)
 

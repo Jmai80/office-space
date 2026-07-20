@@ -207,6 +207,16 @@ export function createNorthRoom(audioListener) {
   cctvFace.material.color.set(0x0a0a0c)
   cctvFace.material.emissiveIntensity = 0
 
+  // ── CCTV:ns ljudspår: knasterloop + fasvakt för pollningen i onFrame ──
+  const statics = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/knaster.wav', (b) => {
+    statics.setBuffer(b)
+    statics.setLoop(true)
+  })
+  let cctvLastPhase = 'hidden'
+  let cctvQuietDone = false
+  let cctvStareSeen = false
+
   // uppstart: sprak + blinkande tändning, sen stabil bild, sen uppträdandet
   const powerOnCctv = () => {
     const mat = cctvFace.material
@@ -264,6 +274,7 @@ export function createNorthRoom(audioListener) {
     if (!cctvAwakened) {
       cctvAwakened = true // spelas EN gång – skräck tål inte repris
       setTimeout(powerOnCctv, 2500) // spelaren hinner kliva in i rummet
+      room.userData.onTechDoorOpened?.() // main.js kan haka regi på ögonblicket
     }
   }
 
@@ -439,6 +450,27 @@ export function createNorthRoom(audioListener) {
   const SCENE_LEN = 4 // = klippets längd
 
   room.userData.onFrame = (player, delta, cutscene) => {
+    // ── CCTV-ljudregi: reagera på tillståndsmaskinens fasbyten ──
+    const cctvLurker = cctv.userData.lurker
+    if (cctvLurker && cctvLurker.phase !== cctvLastPhase) {
+      cctvLastPhase = cctvLurker.phase
+      if (!statics.buffer) { /* filen inte laddad än – hoppa tyst över */ }
+      else if (cctvLurker.phase === 'boot') { statics.setVolume(0.5); statics.play() }
+      else if (cctvLurker.phase === 'doorway') { statics.setVolume(0.25); statics.play() }
+      else if (cctvLurker.phase === 'stare') { cctvStareSeen = true; if (statics.isPlaying) statics.stop() }
+      else if (cctvLurker.phase === 'hidden') {
+        if (statics.isPlaying) statics.stop()
+        audioListener.userData.ambienceLevel?.(0.5, 3) // tonen andas långsamt tillbaka
+        if (cctvStareSeen) { cctvStareSeen = false; room.userData.onCctvDone?.() }
+      }
+    }
+    // tystnaden: approach är 4 s – vid 3,5 s dör ALLT, så staren landar i vakuum
+    if (cctvLurker && cctvLurker.phase === 'approach' && !cctvQuietDone &&
+        performance.now() / 1000 - cctvLurker.phaseStart > 3.5) {
+      cctvQuietDone = true
+      if (statics.isPlaying) statics.stop()
+      audioListener.userData.ambienceLevel?.(0, 0.4)
+    }
     if (mirrorScare === 'done') return
 
     if (mirrorScare === 'armed') {

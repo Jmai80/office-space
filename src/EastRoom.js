@@ -67,7 +67,14 @@ export function createEastRoom(audioListener) {
     coffeeMaker.userData.label = 'Brygger…'        // prompten berättar live
   }
 
-  coffee.onBeforeRender = () => {
+  // Fjärrstart: världen kan brygga utan spelare i rummet.
+  // Återanvänder onInteract rakt av – fjärrstart och I-tryck ÄR samma sak.
+  room.userData.startBrew = () => coffeeMaker.userData.onInteract()
+
+  // onFrame, INTE onBeforeRender: pulsen måste slå även när ingen ser
+  // kannan – annars fryser progresskollen när meshen cullas och plinget
+  // avfyras först när spelaren råkar titta hit. (Handoffens gamla läxa.)
+  room.userData.onFrame = () => {
     if (brew.state !== 'brewing') return
     const elapsed = performance.now() / 1000 - brew.start
     const progress = Math.min(elapsed / BREW_TIME, 1)

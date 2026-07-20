@@ -71,3 +71,12 @@ export function createLurker({ height = 2.2 } = {}) {
   lurker.userData = { eyes, eyeMat } // regi: eyeMat.emissiveIntensity = 0/0.5/1.6
   return lurker
 }
+
+// ─────────────────────────────────────────────────────────────
+// Delat rörelsespråk: kvantiserad progress – N hela kliv, inget
+// däremellan. Tredje användningen (CCTV-ritningen, spegelscenen,
+// korridorskymten) – därför bor den nu HÄR och inte i tre kopior.
+// ─────────────────────────────────────────────────────────────
+export function quantizedProgress(t, steps) {
+  return Math.floor(Math.min(Math.max(t, 0), 1) * steps) / steps
+}
