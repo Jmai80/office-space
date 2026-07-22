@@ -19,7 +19,7 @@ const camera = new THREE.PerspectiveCamera(
 )
 
 // spelarens "öron" – allt positionsljud i världen relaterar till denna.
-// Måste skapas före rooms-listan, som skickar in den i östra rummet.
+// Måste skapas före rooms-listan, som skickar in den i rummen som behöver den.
 const audioListener = new THREE.AudioListener()
 camera.add(audioListener)
 
@@ -75,9 +75,9 @@ const rooms = [
   [createNorthRoom(audioListener),   0, -14],
   [createSouthRoom(),   0,  14],
   [createEastRoom(audioListener), 14, 0],
-  [createWestRoom(),  -14,   0],
+  [createWestRoom(audioListener),  -14,   0],
   [createCenterRoom(),  0,   0],
-  [createCorridor(),    0,   0],
+  [createCorridor(audioListener),    0, 0],
 ]
 
 for (const [room, x, z] of rooms) {
@@ -107,12 +107,19 @@ northRoom.userData.onTechDoorOpened = () => {
   // CCTV-sekvensen tar ~17,5 s från dörröppningen; brygden startar vid
   // 20 s och plingar 14 s senare – när spelaren just börjat andas ut.
   setTimeout(() => eastRoom.userData.startBrew?.(), 20000)
-
-  // CCTV-sekvensens slut armerar korridorskymten – samma mönster som ovan:
-// North ropar, korridoren erbjuder, main.js knyter. (Index 5 = corridor!)
-const corridorRing = rooms[5][0]
-northRoom.userData.onCctvDone = () => corridorRing.userData.armGlimpse?.()
 }
+// CCTV-sekvensens slut armerar korridorskymten OCH väcker korridor-
+// kameran (Moment 4) – samma mönster som ovan: North ropar, korridoren
+// erbjuder, main.js knyter. (Index 5 = corridor!)
+const corridorRing = rooms[5][0]
+northRoom.userData.onCctvDone = () => {
+  corridorRing.userData.armGlimpse?.() // skymten armeras...
+  corridorRing.userData.awakenCamera?.() // ...och kameran slutar låtsas sova (Moment 4)
+}
+// Skymtens slut förvandlar West: korridoren ropar, West erbjuder,
+// main knyter. (Index 3 = west – samma sköra indexvarning som ovan.)
+const westRoom = rooms[3][0]
+corridorRing.userData.onGlimpseDone = () => westRoom.userData.onFigureVisit?.()
 
 // allt som spelaren kan interagera med
 const interactables = []
@@ -188,7 +195,7 @@ function updateAim() {
     // strålen träffar en mesh djupt i gruppen – vandra upp till roten
     let obj = hits[0].object
     while (obj && !interactables.includes(obj)) obj = obj.parent
-    aimed = obj
+    aimed = (obj && !obj.userData.disabled) ? obj : null // vilande objekt syns inte för siktet
   }
 
   // 2) närhetsfallback: missar strålen, ta närmaste objektet framför spelaren
@@ -199,6 +206,7 @@ function updateAim() {
 
     let best = NEAR_RANGE
     for (const obj of interactables) {
+      if (obj.userData.disabled) continue // vilande – väcks av regi
       obj.getWorldPosition(objWorldPos)
       toObj.subVectors(objWorldPos, player.position)
       toObj.y = 0                     // jämför i golvplanet
@@ -291,10 +299,9 @@ function animate() {
   requestAnimationFrame(animate)
 
   const delta = clock.getDelta()
-player.update(delta, focusMode ? noKeys : keys, playerColliders)
+  player.update(delta, (focusMode || player.userData.frozen) ? noKeys : keys, playerColliders)
 
-
-for (const hook of frameHooks) hook(player, delta, cutscene)
+  for (const hook of frameHooks) hook(player, delta, cutscene)
 
   hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
                 + `z: ${player.position.z.toFixed(2)}\n`

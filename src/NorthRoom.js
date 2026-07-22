@@ -275,6 +275,7 @@ export function createNorthRoom(audioListener) {
       cctvAwakened = true // spelas EN gång – skräck tål inte repris
       setTimeout(powerOnCctv, 2500) // spelaren hinner kliva in i rummet
       room.userData.onTechDoorOpened?.() // main.js kan haka regi på ögonblicket
+      if (mirrorScare === 'armed') mirrorScare = 'done' // spegelns fönster stängs – eskalationen går bara framåt
     }
   }
 
@@ -452,6 +453,7 @@ export function createNorthRoom(audioListener) {
   room.userData.onFrame = (player, delta, cutscene) => {
     // ── CCTV-ljudregi: reagera på tillståndsmaskinens fasbyten ──
     const cctvLurker = cctv.userData.lurker
+    cctvLurker?.tick() // fasklockan tickar ovillkorligt, sedd eller ej
     if (cctvLurker && cctvLurker.phase !== cctvLastPhase) {
       cctvLastPhase = cctvLurker.phase
       if (!statics.buffer) { /* filen inte laddad än – hoppa tyst över */ }
@@ -461,7 +463,10 @@ export function createNorthRoom(audioListener) {
       else if (cctvLurker.phase === 'hidden') {
         if (statics.isPlaying) statics.stop()
         audioListener.userData.ambienceLevel?.(0.5, 3) // tonen andas långsamt tillbaka
-        if (cctvStareSeen) { cctvStareSeen = false; room.userData.onCctvDone?.() }
+        if (cctvStareSeen) {
+          cctvStareSeen = false
+          room.userData.onCctvDone?.()
+        }
       }
     }
     // tystnaden: approach är 4 s – vid 3,5 s dör ALLT, så staren landar i vakuum

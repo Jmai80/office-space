@@ -1026,6 +1026,23 @@ export function createScreen({
         lurker.phase = 'boot'
         lurker.phaseStart = performance.now() / 1000
       },
+      tick() { // fasklockan: pulsas från RUMMETS onFrame, aldrig från
+               // onBeforeRender – den fryser när skärmen inte renderas,
+               // och tid som fryser när man tittar bort är en bugg (jfr
+               // bryggaren), inte en skräckeffekt.
+        const t = performance.now() / 1000
+        const inPhase = t - lurker.phaseStart
+        if (lurker.phase === 'boot' && inPhase > 1.2) lurker.phase = 'hidden'
+        else if (lurker.phase === 'doorway' && inPhase > 5) {
+          lurker.phase = 'approach'
+          lurker.phaseStart = t
+        } else if (lurker.phase === 'approach' && inPhase > 4) {
+          lurker.phase = 'stare' // framme. och den tittar rakt in i kameran.
+          lurker.phaseStart = t
+        } else if (lurker.phase === 'stare' && inPhase > 1.5) {
+          lurker.phase = 'hidden'
+        }
+      },
     }
     lurkerRef = lurker
 
@@ -1298,10 +1315,16 @@ export function createSurveillanceCamera({ color = 0xe8e9eb, tilt = 0.5 } = {}) 
   pivot.add(led)
 
   body.onBeforeRender = () => {
+    if (cam.userData.awake) { ledMat.emissiveIntensity = 1.8; return } // fast sken: någon tittar NU
     const t = performance.now() / 1000
-    ledMat.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.6 : 0.1
+    ledMat.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.6 : 0.1 // blink: bara en kamera på timer
   }
 
+  // exponeras för rummet: pivoten är kamerans nacke, awake dess tillstånd.
+  // Fabriken förblir dum – VAD blicken följer bestämmer rummet.
+  cam.userData.pivot = pivot
+  cam.userData.tilt = tilt
+  cam.userData.awake = false
   return shadowify(cam)
 }
 

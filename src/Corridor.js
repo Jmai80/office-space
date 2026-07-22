@@ -6,13 +6,18 @@ import { createLurker, quantizedProgress } from './Lurker.js'
 
 // Korridoren. OBS: origo = VÄRLDENS origo (placeras 0,0,0 i main.js),
 // eftersom korridorens väggar redan ligger i världskoordinater.
-export function createCorridor() {
+export function createCorridor(audioListener) {
   const corridor = new THREE.Group()
 
   // kamera på norra gaveln i östra benet, blickar söderut längs korridoren
   const camera = createSurveillanceCamera()
   camera.position.set(7, 2.55, -7.89) // väggen vänd mot +z → ingen rotation
   corridor.add(camera)
+  // väcks utifrån vid CCTV-sekvensens slut – korridoren erbjuder,
+  // main.js knyter (samma mönster som armGlimpse)
+  let camAwake = false
+  let camYaw = 0 // servots nuvarande vridning – dämpningen behöver ett minne
+  corridor.userData.awakenCamera = () => { camAwake = true; camera.userData.awake = true }
 
   // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
   const board = createBulletinBoard()
@@ -34,35 +39,69 @@ export function createCorridor() {
   const GLIMPSE_FROM = new THREE.Vector3(-6.6, 0, 2.4)
   const GLIMPSE_TO   = new THREE.Vector3(-7.6, 0, 0.2) // in i västra rumsöppningen
   walker.position.copy(GLIMPSE_FROM)
-  walker.lookAt(GLIMPSE_TO.x, 0, GLIMPSE_TO.z) // vänd i färdriktningen
+  // vänd i färdriktningen – yaw:en räknas SJÄLV, inte via lookAt: lookAt
+  // lagrar vridningar > 90° som Euler (π, rest, π), och spelgrenens
+  // rotation.z-skrivning river då sönder trippeln och välter figuren
+  // upp och ner i golvet. (Fotavtrycksbuggen – dyrt lärd.)
+  const walkDir = GLIMPSE_TO.clone().sub(GLIMPSE_FROM)
+  walker.rotation.set(0, Math.atan2(walkDir.x, walkDir.z), 0)
   walker.visible = false
   corridor.add(walker)
   let glimpseStart = 0
+  // hasandet: förladdas som buildup.wav – synkkritiskt ljud får inte vänta på nätet
+  const hasSound = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/hasande.wav', (b) => {
+    hasSound.setBuffer(b)
+    hasSound.setVolume(0.7)
+  })
+  let gazeHeld = 0 // hur länge blicken vilat rätt – skymten kräver en landad blick
 
-  corridor.userData.onFrame = (player) => {
+  // kallt lysrör i västra rumsöppningen, alltid på, alltid lite sjukt:
+  // gestalten ska läsas som SILUETT mot ljus – svart mot svart är ingen skymt
+  const doorGlow = new THREE.PointLight(0xcfe0ea, 2.4, 9) // starkare, längre räckvidd: hela fonden
+  doorGlow.position.set(-7.5, 2.6, 3.2)
+  corridor.add(doorGlow)
+
+  corridor.userData.onFrame = (player, delta) => {
+    // lysrörsflimret: jämnt sjukligt darr + enstaka djupa dippar
+    doorGlow.intensity = 1.0 + Math.random() * 0.25 - (Math.random() < 0.03 ? 0.8 : 0)
+
+    // ── kameran följer: dämpat servo, aldrig in i egen vägg ──
+    // (FÖRE glimpse-returnerna – annars dör blicken när skymten är klar)
+    if (camAwake) {
+      const d = player.position.clone().sub(camera.position) // korridoren står i världsorigo → lokalt = världen
+      const targetYaw = THREE.MathUtils.clamp(Math.atan2(d.x, d.z), -1.15, 1.15)
+      camYaw = THREE.MathUtils.damp(camYaw, targetYaw, 2.2, delta)
+      camera.userData.pivot.rotation.set(camera.userData.tilt, camYaw, 0) // HELA rotationen, varje frame
+    }
+
     if (glimpse === 'done') return
 
     if (glimpse === 'armed') {
       const p = player.position
       const inZone = p.x < -5.5 && p.z > -8 && p.z < -4.5 // NV-hörnet/norra västbenet
-      if (!inZone) return
-      // en skymt ingen såg är förbrukad skräck: avfyra BARA när
-      // spelarens blick pekar mot gestalten (dot > 0.6 ≈ ±53°)
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion)
       const toWalker = walker.position.clone().sub(p).setY(0).normalize()
-      if (forward.dot(toWalker) < 0.6) return
+      const looking = inZone && forward.dot(toWalker) >= 0.6
+      if (!looking) { gazeHeld = 0; return }
+      gazeHeld += delta
+      if (gazeHeld < 0.4) return // blicken måste LANDA – annars spelar vi för ingen
       glimpse = 'playing'
       glimpseStart = performance.now() / 1000
       walker.visible = true
+      player.userData.frozen = true // fötterna lyder inte – blicken är fri
+      if (hasSound.buffer) hasSound.play()
     }
 
     if (glimpse === 'playing') {
-      const t = (performance.now() / 1000 - glimpseStart) / 1.8
-      walker.position.lerpVectors(GLIMPSE_FROM, GLIMPSE_TO, quantizedProgress(t, 4))
+      const t = (performance.now() / 1000 - glimpseStart) / 3.2 // långsammare: hinnas ses
+      walker.position.lerpVectors(GLIMPSE_FROM, GLIMPSE_TO, quantizedProgress(t, 6))
       walker.rotation.z = Math.sin(performance.now() / 1000 * 1.1) * 0.045 // vaggningen
-      if (t >= 1.15) { // ett kort andetag i öppningen – sedan borta, för alltid
+      if (t >= 1.1) { // ett andetag i ljuset – sedan borta, för alltid
         walker.removeFromParent()
+        player.userData.frozen = false // fötterna släpps i samma stund som den är borta
         glimpse = 'done'
+        corridor.userData.onGlimpseDone?.() // main.js kan haka regi på ögonblicket
       }
     }
   }

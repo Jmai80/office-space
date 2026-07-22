@@ -82,6 +82,19 @@ export function createDoor({
   }
   door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
 
+  // Regi-ingång: ställ dörren PÅ GLÄNT utifrån. Glänt räknas INTE som öppen –
+  // spelarens interaktion växlar bara öppen/stängd, glänten nås aldrig den vägen
+  // (trycker man på en gläntad dörr öppnar man den helt).
+  // snap=true: hoppa dit direkt – för regi som sker utom synhåll, eftersom
+  // dämpningen i onBeforeRender bara kör när dörren renderas.
+  // snap=false: glid synligt dit (eget instrument, spara till rätt tillfälle).
+  door.userData.setAjar = (angle, { snap = true } = {}) => {
+    door.userData.isOpen = false
+    door.userData.label = 'Öppna dörren'
+    targetAngle = angle
+    if (snap) hinge.rotation.y = angle
+  }
+
   // animation: exponentiell dämpning mot målet (kamerazoomens formel)
   leaf.onBeforeRender = () => {
     const diff = targetAngle - hinge.rotation.y

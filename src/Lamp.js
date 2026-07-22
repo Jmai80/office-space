@@ -44,6 +44,7 @@ export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } =
   light.castShadow = true
   light.shadow.mapSize.set(1024, 1024) // skärpa på skuggan
   light.shadow.bias = -0.0005          // motar bort "skugg-akne" (flimrande ränder)
+  light.shadow.normalBias = 0.05       // och dess kusin: flimret på ytor i skuggkartans utkant
   lamp.add(light)
   lamp.add(light.target)           // målet måste också ligga i scenen
 

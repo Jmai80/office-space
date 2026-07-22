@@ -45,12 +45,10 @@ public/
     buildup.wav
     classic.mp3
     drink.mp3
-    fotsteg1.wav
-    fotsteg2.wav
-    fotsteg3.wav
-    fotsteg4.wav
+    hasande.wav
     hissmusik.mp3
     jazz.mp3
+    knaster.wav
     kontorston.wav
     pling.mp3
 src/
@@ -530,82 +528,6 @@ export function createLaptop() {
   hinge.rotation.x = -0.4 // lutar skärmen bakåt = öppen
 
   return laptop
-}
-</file>
-
-<file path="src/Lurker.js">
-import * as THREE from 'three'
-
-// ─────────────────────────────────────────────────────────────
-// Lurkern. Player-figurens byggstenar med brutna proportioner:
-// för lång, för smal, armar förbi knäna, litet avlångt huvud
-// utan hals, inga fötter. Ögonen är det enda ljusa (CCTV-språket).
-// userData: { eyes } – regi kan tända/släcka blicken.
-// ─────────────────────────────────────────────────────────────
-export function createLurker({ height = 2.2 } = {}) {
-  const lurker = new THREE.Group()
-  const s = height / 2.2
-
-  // nästan-svart och HELT matt – den ska sluka ljus, inte fånga det
-  const voidMat = new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 1.0 })
-  const eyeMat = new THREE.MeshStandardMaterial({
-    color: 0xc8cfd6, emissive: 0xc8cfd6, emissiveIntensity: 0.5, // svag glans, inte lampa
-  })
-
-  // ── ben: långa smala pinnar som bara... slutar. Inga fötter. ──
-  const legL = 1.05 * s
-  for (const sx of [-1, 1]) {
-    const leg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.035 * s, 0.045 * s, legL, 8), voidMat)
-    leg.position.set(sx * 0.07 * s, legL / 2, 0)
-    lurker.add(leg)
-  }
-
-  // ── bål: smalare än en människas, aningen framåtlutad ──
-  const torsoH = 0.75 * s
-  const torso = new THREE.Mesh(
-    new THREE.BoxGeometry(0.26 * s, torsoH, 0.14 * s), voidMat)
-  torso.position.set(0, legL + torsoH / 2 - 0.02 * s, 0)
-  torso.rotation.x = 0.06 // knappt märkbar lutning framåt – "på väg mot dig"
-  lurker.add(torso)
-
-  const shoulderY = legL + torsoH - 0.06 * s
-
-  // ── armar: pivot vid axeln (Player-mönstret), men FÖR LÅNGA ──
-  // människoarm ≈ 45 % av kroppen; dessa är 58 % och når förbi knäna
-  const armL = 1.28 * s
-  for (const sx of [-1, 1]) {
-    const pivot = new THREE.Group()
-    pivot.position.set(sx * 0.15 * s, shoulderY, 0)
-    pivot.rotation.z = sx * 0.05 // hänger tätt intill kroppen, lite stelt
-    const arm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.028 * s, 0.02 * s, armL, 8), voidMat)
-    arm.position.y = -armL / 2
-    pivot.add(arm)
-    lurker.add(pivot)
-  }
-
-  // ── huvud: för litet, avlångt, DIREKT på bålen – ingen hals ──
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.085 * s, 12, 10), voidMat)
-  head.scale.set(0.8, 1.45, 0.85)
-  head.position.set(0, shoulderY + 0.13 * s, 0.015 * s)
-  lurker.add(head)
-
-  // ── ögonen: två gråvita punkter, vända mot +z (dit den "tittar") ──
-  const eyes = new THREE.Group()
-  for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.013 * s, 8, 8), eyeMat)
-    eye.position.set(sx * 0.032 * s, 0, 0)
-    eyes.add(eye)
-  }
-  eyes.position.set(0, shoulderY + 0.15 * s, 0.075 * s)
-  lurker.add(eyes)
-
-  // ingen castShadow – en skugga från något som "inte finns" avslöjar
-  // den för tidigt, och skuggor kräver ändå ljus den aldrig ska stå i
-
-  lurker.userData = { eyes, eyeMat } // regi: eyeMat.emissiveIntensity = 0/0.5/1.6
-  return lurker
 }
 </file>
 
@@ -1143,6 +1065,91 @@ export function createChair({
 
   chair.traverse((o) => { if (o.isMesh) o.castShadow = true })
   return chair
+}
+</file>
+
+<file path="src/Lurker.js">
+import * as THREE from 'three'
+
+// ─────────────────────────────────────────────────────────────
+// Lurkern. Player-figurens byggstenar med brutna proportioner:
+// för lång, för smal, armar förbi knäna, litet avlångt huvud
+// utan hals, inga fötter. Ögonen är det enda ljusa (CCTV-språket).
+// userData: { eyes } – regi kan tända/släcka blicken.
+// ─────────────────────────────────────────────────────────────
+export function createLurker({ height = 2.2 } = {}) {
+  const lurker = new THREE.Group()
+  const s = height / 2.2
+
+  // nästan-svart och HELT matt – den ska sluka ljus, inte fånga det
+  const voidMat = new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 1.0 })
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: 0xc8cfd6, emissive: 0xc8cfd6, emissiveIntensity: 0.5, // svag glans, inte lampa
+  })
+
+  // ── ben: långa smala pinnar som bara... slutar. Inga fötter. ──
+  const legL = 1.05 * s
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035 * s, 0.045 * s, legL, 8), voidMat)
+    leg.position.set(sx * 0.07 * s, legL / 2, 0)
+    lurker.add(leg)
+  }
+
+  // ── bål: smalare än en människas, aningen framåtlutad ──
+  const torsoH = 0.75 * s
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26 * s, torsoH, 0.14 * s), voidMat)
+  torso.position.set(0, legL + torsoH / 2 - 0.02 * s, 0)
+  torso.rotation.x = 0.06 // knappt märkbar lutning framåt – "på väg mot dig"
+  lurker.add(torso)
+
+  const shoulderY = legL + torsoH - 0.06 * s
+
+  // ── armar: pivot vid axeln (Player-mönstret), men FÖR LÅNGA ──
+  // människoarm ≈ 45 % av kroppen; dessa är 58 % och når förbi knäna
+  const armL = 1.28 * s
+  for (const sx of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(sx * 0.15 * s, shoulderY, 0)
+    pivot.rotation.z = sx * 0.05 // hänger tätt intill kroppen, lite stelt
+    const arm = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028 * s, 0.02 * s, armL, 8), voidMat)
+    arm.position.y = -armL / 2
+    pivot.add(arm)
+    lurker.add(pivot)
+  }
+
+  // ── huvud: för litet, avlångt, DIREKT på bålen – ingen hals ──
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.085 * s, 12, 10), voidMat)
+  head.scale.set(0.8, 1.45, 0.85)
+  head.position.set(0, shoulderY + 0.13 * s, 0.015 * s)
+  lurker.add(head)
+
+  // ── ögonen: två gråvita punkter, vända mot +z (dit den "tittar") ──
+  const eyes = new THREE.Group()
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.013 * s, 8, 8), eyeMat)
+    eye.position.set(sx * 0.032 * s, 0, 0)
+    eyes.add(eye)
+  }
+  eyes.position.set(0, shoulderY + 0.15 * s, 0.075 * s)
+  lurker.add(eyes)
+
+  // ingen castShadow – en skugga från något som "inte finns" avslöjar
+  // den för tidigt, och skuggor kräver ändå ljus den aldrig ska stå i
+
+  lurker.userData = { eyes, eyeMat } // regi: eyeMat.emissiveIntensity = 0/0.5/1.6
+  return lurker
+}
+
+// ─────────────────────────────────────────────────────────────
+// Delat rörelsespråk: kvantiserad progress – N hela kliv, inget
+// däremellan. Tredje användningen (CCTV-ritningen, spegelscenen,
+// korridorskymten) – därför bor den nu HÄR och inte i tre kopior.
+// ─────────────────────────────────────────────────────────────
+export function quantizedProgress(t, steps) {
+  return Math.floor(Math.min(Math.max(t, 0), 1) * steps) / steps
 }
 </file>
 
@@ -2098,6 +2105,7 @@ export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } =
   light.castShadow = true
   light.shadow.mapSize.set(1024, 1024) // skärpa på skuggan
   light.shadow.bias = -0.0005          // motar bort "skugg-akne" (flimrande ränder)
+  light.shadow.normalBias = 0.05       // och dess kusin: flimret på ytor i skuggkartans utkant
   lamp.add(light)
   lamp.add(light.target)           // målet måste också ligga i scenen
 
@@ -3081,38 +3089,6 @@ export function createBulletinBoard({ width = 1.2, height = 0.9, frameColor = 0x
 }
 </file>
 
-<file path="src/Corridor.js">
-import * as THREE from 'three'
-import { createSurveillanceCamera } from './Appliance.js'
-import { createBulletinBoard } from './Board.js'
-import { createPostIt } from './Spretigheter.js'
-
-// Korridoren. OBS: origo = VÄRLDENS origo (placeras 0,0,0 i main.js),
-// eftersom korridorens väggar redan ligger i världskoordinater.
-export function createCorridor() {
-  const corridor = new THREE.Group()
-
-  // kamera på norra gaveln i östra benet, blickar söderut längs korridoren
-  const camera = createSurveillanceCamera()
-  camera.position.set(7, 2.55, -7.89) // väggen vänd mot +z → ingen rotation
-  corridor.add(camera)
-
-  // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
-  const board = createBulletinBoard()
-  board.position.set(6.11, 1.45, 2.5)
-  board.rotation.y = Math.PI / 2 // vänd ut i korridoren (+x)
-  corridor.add(board)
-
-  // post-it på tavlan – planterar "1984" redan vid spawn.
-  // Rosa, inte gul: två identiska lappar hade sett ut som en bugg.
-  const note1984 = createPostIt({ text: 'VARFÖR\n1984?', color: '#f2b8c6' })
-  board.add(note1984)
-  note1984.position.set(-0.25, 0.12, 0.03)
-
-  return corridor
-}
-</file>
-
 <file path="src/Desk.js">
 import * as THREE from 'three'
 import { createScreen } from './Appliance.js'
@@ -3352,6 +3328,104 @@ export function createSouthRoom() {
   room.userData.obstacles = [glassWall]
 
   return room
+}
+</file>
+
+<file path="src/Corridor.js">
+import * as THREE from 'three'
+import { createSurveillanceCamera } from './Appliance.js'
+import { createBulletinBoard } from './Board.js'
+import { createPostIt } from './Spretigheter.js'
+import { createLurker, quantizedProgress } from './Lurker.js'
+
+// Korridoren. OBS: origo = VÄRLDENS origo (placeras 0,0,0 i main.js),
+// eftersom korridorens väggar redan ligger i världskoordinater.
+export function createCorridor(audioListener) {
+  const corridor = new THREE.Group()
+
+  // kamera på norra gaveln i östra benet, blickar söderut längs korridoren
+  const camera = createSurveillanceCamera()
+  camera.position.set(7, 2.55, -7.89) // väggen vänd mot +z → ingen rotation
+  corridor.add(camera)
+
+  // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
+  const board = createBulletinBoard()
+  board.position.set(6.11, 1.45, 2.5)
+  board.rotation.y = Math.PI / 2 // vänd ut i korridoren (+x)
+  corridor.add(board)
+
+  // post-it på tavlan – planterar "1984" redan vid spawn.
+  // Rosa, inte gul: två identiska lappar hade sett ut som en bugg.
+  const note1984 = createPostIt({ text: 'VARFÖR\n1984?', color: '#f2b8c6' })
+  board.add(note1984)
+  note1984.position.set(-0.25, 0.12, 0.03)
+
+  // ── skymten: engångsuppträdande i västra benet, armeras utifrån ──
+  let glimpse = 'waiting' // 'waiting' | 'armed' | 'playing' | 'done'
+  corridor.userData.armGlimpse = () => { if (glimpse === 'waiting') glimpse = 'armed' }
+
+  const walker = createLurker()
+  const GLIMPSE_FROM = new THREE.Vector3(-6.6, 0, 2.4)
+  const GLIMPSE_TO   = new THREE.Vector3(-7.6, 0, 0.2) // in i västra rumsöppningen
+  walker.position.copy(GLIMPSE_FROM)
+  // vänd i färdriktningen – yaw:en räknas SJÄLV, inte via lookAt: lookAt
+  // lagrar vridningar > 90° som Euler (π, rest, π), och spelgrenens
+  // rotation.z-skrivning river då sönder trippeln och välter figuren
+  // upp och ner i golvet. (Fotavtrycksbuggen – dyrt lärd.)
+  const walkDir = GLIMPSE_TO.clone().sub(GLIMPSE_FROM)
+  walker.rotation.set(0, Math.atan2(walkDir.x, walkDir.z), 0)
+  walker.visible = false
+  corridor.add(walker)
+  let glimpseStart = 0
+  // hasandet: förladdas som buildup.wav – synkkritiskt ljud får inte vänta på nätet
+  const hasSound = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/hasande.wav', (b) => {
+    hasSound.setBuffer(b)
+    hasSound.setVolume(0.7)
+  })
+  let gazeHeld = 0 // hur länge blicken vilat rätt – skymten kräver en landad blick
+
+  // kallt lysrör i västra rumsöppningen, alltid på, alltid lite sjukt:
+  // gestalten ska läsas som SILUETT mot ljus – svart mot svart är ingen skymt
+  const doorGlow = new THREE.PointLight(0xcfe0ea, 2.4, 9) // starkare, längre räckvidd: hela fonden
+  doorGlow.position.set(-7.5, 2.6, 3.2)
+  corridor.add(doorGlow)
+
+  corridor.userData.onFrame = (player, delta) => {
+    // lysrörsflimret: jämnt sjukligt darr + enstaka djupa dippar
+    doorGlow.intensity = 1.0 + Math.random() * 0.25 - (Math.random() < 0.03 ? 0.8 : 0)
+
+    if (glimpse === 'done') return
+
+    if (glimpse === 'armed') {
+      const p = player.position
+      const inZone = p.x < -5.5 && p.z > -8 && p.z < -4.5 // NV-hörnet/norra västbenet
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion)
+      const toWalker = walker.position.clone().sub(p).setY(0).normalize()
+      const looking = inZone && forward.dot(toWalker) >= 0.6
+      if (!looking) { gazeHeld = 0; return }
+      gazeHeld += delta
+      if (gazeHeld < 0.4) return // blicken måste LANDA – annars spelar vi för ingen
+      glimpse = 'playing'
+      glimpseStart = performance.now() / 1000
+      walker.visible = true
+      player.userData.frozen = true // fötterna lyder inte – blicken är fri
+      if (hasSound.buffer) hasSound.play()
+    }
+
+    if (glimpse === 'playing') {
+      const t = (performance.now() / 1000 - glimpseStart) / 3.2 // långsammare: hinnas ses
+      walker.position.lerpVectors(GLIMPSE_FROM, GLIMPSE_TO, quantizedProgress(t, 6))
+      walker.rotation.z = Math.sin(performance.now() / 1000 * 1.1) * 0.045 // vaggningen
+      if (t >= 1.1) { // ett andetag i ljuset – sedan borta, för alltid
+        walker.removeFromParent()
+        player.userData.frozen = false // fötterna släpps i samma stund som den är borta
+        glimpse = 'done'
+      }
+    }
+  }
+
+  return corridor
 }
 </file>
 
@@ -4879,6 +4953,23 @@ export function createScreen({
         lurker.phase = 'boot'
         lurker.phaseStart = performance.now() / 1000
       },
+      tick() { // fasklockan: pulsas från RUMMETS onFrame, aldrig från
+               // onBeforeRender – den fryser när skärmen inte renderas,
+               // och tid som fryser när man tittar bort är en bugg (jfr
+               // bryggaren), inte en skräckeffekt.
+        const t = performance.now() / 1000
+        const inPhase = t - lurker.phaseStart
+        if (lurker.phase === 'boot' && inPhase > 1.2) lurker.phase = 'hidden'
+        else if (lurker.phase === 'doorway' && inPhase > 5) {
+          lurker.phase = 'approach'
+          lurker.phaseStart = t
+        } else if (lurker.phase === 'approach' && inPhase > 4) {
+          lurker.phase = 'stare' // framme. och den tittar rakt in i kameran.
+          lurker.phaseStart = t
+        } else if (lurker.phase === 'stare' && inPhase > 1.5) {
+          lurker.phase = 'hidden'
+        }
+      },
     }
     lurkerRef = lurker
 
@@ -5257,7 +5348,14 @@ export function createEastRoom(audioListener) {
     coffeeMaker.userData.label = 'Brygger…'        // prompten berättar live
   }
 
-  coffee.onBeforeRender = () => {
+  // Fjärrstart: världen kan brygga utan spelare i rummet.
+  // Återanvänder onInteract rakt av – fjärrstart och I-tryck ÄR samma sak.
+  room.userData.startBrew = () => coffeeMaker.userData.onInteract()
+
+  // onFrame, INTE onBeforeRender: pulsen måste slå även när ingen ser
+  // kannan – annars fryser progresskollen när meshen cullas och plinget
+  // avfyras först när spelaren råkar titta hit. (Handoffens gamla läxa.)
+  room.userData.onFrame = () => {
     if (brew.state !== 'brewing') return
     const elapsed = performance.now() / 1000 - brew.start
     const progress = Math.min(elapsed / BREW_TIME, 1)
@@ -5894,6 +5992,16 @@ export function createNorthRoom(audioListener) {
   cctvFace.material.color.set(0x0a0a0c)
   cctvFace.material.emissiveIntensity = 0
 
+  // ── CCTV:ns ljudspår: knasterloop + fasvakt för pollningen i onFrame ──
+  const statics = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/knaster.wav', (b) => {
+    statics.setBuffer(b)
+    statics.setLoop(true)
+  })
+  let cctvLastPhase = 'hidden'
+  let cctvQuietDone = false
+  let cctvStareSeen = false
+
   // uppstart: sprak + blinkande tändning, sen stabil bild, sen uppträdandet
   const powerOnCctv = () => {
     const mat = cctvFace.material
@@ -5951,6 +6059,7 @@ export function createNorthRoom(audioListener) {
     if (!cctvAwakened) {
       cctvAwakened = true // spelas EN gång – skräck tål inte repris
       setTimeout(powerOnCctv, 2500) // spelaren hinner kliva in i rummet
+      room.userData.onTechDoorOpened?.() // main.js kan haka regi på ögonblicket
     }
   }
 
@@ -6126,6 +6235,31 @@ export function createNorthRoom(audioListener) {
   const SCENE_LEN = 4 // = klippets längd
 
   room.userData.onFrame = (player, delta, cutscene) => {
+    // ── CCTV-ljudregi: reagera på tillståndsmaskinens fasbyten ──
+    const cctvLurker = cctv.userData.lurker
+    cctvLurker?.tick() // fasklockan tickar ovillkorligt, sedd eller ej
+    if (cctvLurker && cctvLurker.phase !== cctvLastPhase) {
+      cctvLastPhase = cctvLurker.phase
+      if (!statics.buffer) { /* filen inte laddad än – hoppa tyst över */ }
+      else if (cctvLurker.phase === 'boot') { statics.setVolume(0.5); statics.play() }
+      else if (cctvLurker.phase === 'doorway') { statics.setVolume(0.25); statics.play() }
+      else if (cctvLurker.phase === 'stare') { cctvStareSeen = true; if (statics.isPlaying) statics.stop() }
+      else if (cctvLurker.phase === 'hidden') {
+        if (statics.isPlaying) statics.stop()
+        audioListener.userData.ambienceLevel?.(0.5, 3) // tonen andas långsamt tillbaka
+        if (cctvStareSeen) {
+          cctvStareSeen = false
+          room.userData.onCctvDone?.()
+        }
+      }
+    }
+    // tystnaden: approach är 4 s – vid 3,5 s dör ALLT, så staren landar i vakuum
+    if (cctvLurker && cctvLurker.phase === 'approach' && !cctvQuietDone &&
+        performance.now() / 1000 - cctvLurker.phaseStart > 3.5) {
+      cctvQuietDone = true
+      if (statics.isPlaying) statics.stop()
+      audioListener.userData.ambienceLevel?.(0, 0.4)
+    }
     if (mirrorScare === 'done') return
 
     if (mirrorScare === 'armed') {
@@ -6195,6 +6329,35 @@ const camera = new THREE.PerspectiveCamera(
 const audioListener = new THREE.AudioListener()
 camera.add(audioListener)
 
+// ── rumstonen: kontorets ventilation, alltid på ──
+// Global THREE.Audio (inte positionell) – tonen ÄR rummet, den kommer
+// inte från en punkt. Loopar sömlöst; volymen är vår framtida duckningsratt.
+const ambience = new THREE.Audio(audioListener)
+new THREE.AudioLoader().load('/audio/kontorston.wav', (buffer) => {
+  ambience.setBuffer(buffer)
+  ambience.setLoop(true)
+  ambience.setVolume(0.35)
+})
+
+// Regi-ratt: mjuk ramp av rumstonens nivå. Exponeras via lyssnarens
+// userData så att rummen (som redan får audioListener) kan ducka tonen
+// utan att main.js vet varför – samma dumhet som blueprintsen.
+audioListener.userData.ambienceLevel = (target, seconds) => {
+  const g = ambience.gain.gain
+  const ctx = THREE.AudioContext.getContext()
+  g.cancelScheduledValues(ctx.currentTime)
+  g.setValueAtTime(g.value, ctx.currentTime)
+  g.linearRampToValueAtTime(target, ctx.currentTime + seconds)
+}
+
+// Webbläsare vägrar spela ljud före första användargesten. Första
+// tangenttrycket duger – lyssnaren är INTE once, för bufferten kan
+// vara oladdad vid första trycket; vakten gör senare tryck ofarliga.
+window.addEventListener('keydown', () => {
+  THREE.AudioContext.getContext().resume()
+  if (ambience.buffer && !ambience.isPlaying) ambience.play()
+})
+
 // renderaren
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setSize(window.innerWidth, window.innerHeight)
@@ -6220,7 +6383,7 @@ const rooms = [
   [createEastRoom(audioListener), 14, 0],
   [createWestRoom(),  -14,   0],
   [createCenterRoom(),  0,   0],
-  [createCorridor(),    0,   0],
+  [createCorridor(audioListener),    0, 0],
 ]
 
 for (const [room, x, z] of rooms) {
@@ -6240,6 +6403,21 @@ for (const [room] of rooms) {
   if (room.userData.onFrame) frameHooks.push(room.userData.onFrame)
 }
 const playerColliders = [...colliders, ...obstacles]
+// ── regi över rumsgränser: teknikdörrens första öppning väcker köket ──
+// North vet ÖGONBLICKET, East äger BRYGGAREN – main.js är den enda som
+// känner båda, alltså bor kopplingen här. OBS: index i rooms-listan –
+// ändras listans ordning måste dessa två rader följa med.
+const northRoom = rooms[0][0]
+const eastRoom = rooms[2][0]
+northRoom.userData.onTechDoorOpened = () => {
+  // CCTV-sekvensen tar ~17,5 s från dörröppningen; brygden startar vid
+  // 20 s och plingar 14 s senare – när spelaren just börjat andas ut.
+  setTimeout(() => eastRoom.userData.startBrew?.(), 20000)
+}
+// CCTV-sekvensens slut armerar korridorskymten – samma mönster som ovan:
+// North ropar, korridoren erbjuder, main.js knyter. (Index 5 = corridor!)
+const corridorRing = rooms[5][0]
+northRoom.userData.onCctvDone = () => corridorRing.userData.armGlimpse?.()
 
 // allt som spelaren kan interagera med
 const interactables = []
@@ -6418,7 +6596,8 @@ function animate() {
   requestAnimationFrame(animate)
 
   const delta = clock.getDelta()
-player.update(delta, focusMode ? noKeys : keys, playerColliders)
+player.update(delta, (focusMode || player.userData.frozen) ? noKeys : keys, playerColliders)
+
 
 for (const hook of frameHooks) hook(player, delta, cutscene)
 
