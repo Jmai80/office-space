@@ -120,6 +120,34 @@ northRoom.userData.onCctvDone = () => {
 // main knyter. (Index 3 = west – samma sköra indexvarning som ovan.)
 const westRoom = rooms[3][0]
 corridorRing.userData.onGlimpseDone = () => westRoom.userData.onFigureVisit?.()
+// Vattnet av → fem sekunder tystnad → radion sprakar igång i köket tvärs
+// över huset. West ropar, East erbjuder, main knyter – och äger TIDEN,
+// precis som med brygden.
+westRoom.userData.onWaterOff = () => {
+  setTimeout(() => eastRoom.userData.hauntRadio?.(), 5000)
+}
+
+// spelaren
+const player = new Player()
+player.position.set(0, 0, 17)
+player.rotation.y = 50
+scene.add(player)
+
+// ── DEV-GENVÄG: ?beat=west i URL:en hoppar rakt till duschscenen ──
+// Ställer spelaren i västra benet och kör regi-ingången vid första
+// tangenttrycket (gestvakten: ljud får inte spelas före en gest, och
+// dusch-bufferten hinner ladda). Ingen kodflagga = inget att återställa.
+if (new URLSearchParams(location.search).get('beat') === 'west') {
+  player.position.set(-9, 0, 0)
+  window.addEventListener('keydown', () => westRoom.userData.onFigureVisit?.(), { once: true })
+}
+// ?beat=radio: kör vattnet-av-ropet direkt – 5 s senare spökstartar radion.
+// Spelaren står kvar vid vanliga starten: perfekt lyssningsavstånd till köket.
+if (new URLSearchParams(location.search).get('beat') === 'radio') {
+  window.addEventListener('keydown', () => westRoom.userData.onWaterOff?.(), { once: true })
+}
+
+
 
 // allt som spelaren kan interagera med
 const interactables = []
@@ -134,12 +162,6 @@ scene.add(ambientLight)
 const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
 directionalLight.position.set(5, 10, 7)
 scene.add(directionalLight)
-
-// spelaren
-const player = new Player()
-player.position.set(3.5, 0, -17)
-player.rotation.y = 50
-scene.add(player)
 
 // ── debug-HUD: spelarens position ──
 const hud = document.createElement('div')

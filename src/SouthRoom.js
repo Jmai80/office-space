@@ -9,6 +9,7 @@ import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
 import { createBoard, whiteboardFace, deStijlFace, createBulletinBoard } from './Board.js'
 import { createScreen } from './Appliance.js'
+import { createStatue } from './Statue.js'
 
 // Södra rummet. Origo i rummets mitt; placeras med set(0, 0, 14) i main.js.
 export function createSouthRoom() {
@@ -43,6 +44,12 @@ export function createSouthRoom() {
   const plantByShelf = createPlant()
   plantByShelf.position.set(4, 0, 5.7)
   room.add(plantByShelf)
+
+  // staty i östra delen, framför hyllorna (−z) – en klassisk byst på sockel
+  const statue = createStatue({ height: 2.85, pedestalType: 'stone', pedestalColor: null, marbleColor: 0xf0eedf })
+  statue.position.set(10, 0, 0)
+  statue.rotation.y = -Math.PI/2
+  room.add(statue)
 
   // ── västra delen: mötesrum bakom glasvägg ──
   const glassWall = createGlassWall({ width: 12, height: 3, doorWidth: 1.4 })

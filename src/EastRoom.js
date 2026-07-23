@@ -71,10 +71,25 @@ export function createEastRoom(audioListener) {
   // Återanvänder onInteract rakt av – fjärrstart och I-tryck ÄR samma sak.
   room.userData.startBrew = () => coffeeMaker.userData.onInteract()
 
-  // onFrame, INTE onBeforeRender: pulsen måste slå även när ingen ser
+// onFrame, INTE onBeforeRender: pulsen måste slå även när ingen ser
   // kannan – annars fryser progresskollen när meshen cullas och plinget
   // avfyras först när spelaren råkar titta hit. (Handoffens gamla läxa.)
-  room.userData.onFrame = () => {
+  // Radions hörbarhet bor också här: varje frame, oavsett vad som syns.
+  const RADIO_BASE = 0.6  // full musikvolym intill radion
+  const SPRAK_BASE = 0.8
+  const RADIO_NEAR = 2    // hitom: fullt
+  const RADIO_FAR = 45    // bortom: tyst
+  const radioPos = new THREE.Vector3()
+  room.userData.onFrame = (player) => {
+    // ── radions volym: avstånd in, gain ut – kvadrerad kurva faller naturligare.
+    //    setVolume är internt utslätad (setTargetAtTime) – stegen KAN inte knastra.
+    radio.getWorldPosition(radioPos)
+    const d = radioPos.distanceTo(player.position)
+    const near = THREE.MathUtils.clamp(1 - (d - RADIO_NEAR) / (RADIO_FAR - RADIO_NEAR), 0, 1)
+    speaker.setVolume(RADIO_BASE * near * near)
+    sprak.setVolume(SPRAK_BASE * near * near)
+
+    // ── bryggpulsen (oförändrad) ──
     if (brew.state !== 'brewing') return
     const elapsed = performance.now() / 1000 - brew.start
     const progress = Math.min(elapsed / BREW_TIME, 1)
@@ -436,8 +451,20 @@ export function createEastRoom(audioListener) {
     { name: 'Hisskanalen', file: '/audio/hissmusik.mp3' },
   ]
 
-const speaker = new THREE.Audio(audioListener)
-  radio.add(speaker) // harmlöst – Audio bryr sig inte om var den sitter
+// Manuell avståndsvolym (slägga 2.0): webbläsarens panner stegar sina
+  // gain-omräkningar vid rörelse – duschens BRUS dränker stegen, radions
+  // TONER avslöjar dem som knaster. Så vi tar själva kontrollen över det
+  // enda vi behöver: volym efter avstånd, räknad i rummets onFrame.
+  // Ingen panorering = inget som kan spraka utom det vi själva skriver.
+  const speaker = new THREE.Audio(audioListener)
+  radio.add(speaker)
+
+  // spraket: radions födsloljud – förladdat (synkkritiskt)
+  const sprak = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/radiosprak.wav', (b) => {
+    sprak.setBuffer(b)
+  })
+  radio.add(sprak)
 
   const audioLoader = new THREE.AudioLoader()
   const buffers = {} // cache: fil → avkodat ljud, laddas först vid behov
@@ -446,10 +473,9 @@ const speaker = new THREE.Audio(audioListener)
     if (speaker.isPlaying) speaker.stop()
     if (!file) return
     const start = (buffer) => {
-      speaker.setBuffer(buffer)
+    speaker.setBuffer(buffer)
       speaker.setLoop(true)
-      speaker.setVolume(0.6)
-      speaker.play()
+      speaker.play() // volymen ägs av onFrame – sätts varje frame efter avstånd
     }
     if (buffers[file]) start(buffers[file])
     else audioLoader.load(file, (buffer) => { buffers[file] = buffer; start(buffer) })
@@ -467,6 +493,16 @@ const speaker = new THREE.Audio(audioListener)
     const offset = s === 0 ? -0.4 * 0.34 : stationOffsets[s - 1]
     needle.position.x = dialX + offset
     tuningKnob.rotation.z -= Math.PI / 3
+  }
+
+  // ── Moment 2b: radion spökstartar – East erbjuder, main knyter ──
+  // Vägrar om spelaren redan satt på den själv (station ≠ 0):
+  // spökeriet finns bara på en tyst radio. setStation ger spåret gratis:
+  // visaren flyttad, ratten vriden – någon har SUTTIT här och rattat.
+  room.userData.hauntRadio = () => {
+    if (radio.userData.station !== 0) return
+    if (sprak.buffer) sprak.play()
+    setTimeout(() => radio.userData.setStation(3), 900) // Hisskanalen föds ur spraket
   }
 
   // närbildsläget, uttryckt i radions LOKALA koordinater:

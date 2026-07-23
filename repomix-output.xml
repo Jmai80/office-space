@@ -45,6 +45,7 @@ public/
     buildup.wav
     classic.mp3
     drink.mp3
+    dusch.wav
     hasande.wav
     hissmusik.mp3
     jazz.mp3
@@ -1830,104 +1831,6 @@ export function createBathShelf({ width = 0.6 } = {}) {
 </html>
 </file>
 
-<file path="src/Door.js">
-import * as THREE from 'three'
-
-function wcSignMaterial() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 128
-  canvas.height = 128
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#dfe2e5'
-  ctx.fillRect(0, 0, 128, 128)
-  ctx.fillStyle = '#33343a'
-  // herr: huvud, kropp, ben
-  ctx.beginPath(); ctx.arc(40, 30, 10, 0, Math.PI * 2); ctx.fill()
-  ctx.fillRect(30, 44, 20, 34)
-  ctx.fillRect(31, 80, 7, 26)
-  ctx.fillRect(42, 80, 7, 26)
-  // dam: huvud, klänning (triangel), ben
-  ctx.beginPath(); ctx.arc(88, 30, 10, 0, Math.PI * 2); ctx.fill()
-  ctx.beginPath()
-  ctx.moveTo(88, 44); ctx.lineTo(70, 82); ctx.lineTo(106, 82)
-  ctx.closePath(); ctx.fill()
-  ctx.fillRect(80, 82, 6, 24)
-  ctx.fillRect(92, 82, 6, 24)
-  // skiljelinje
-  ctx.fillRect(62, 24, 3, 82)
-  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
-}
-
-// Dörr. Origo = GÅNGJÄRNSLINJEN vid golvet; bladet sträcker sig
-// längs lokala +X. Placera gruppen där gångjärnet ska sitta och
-// rotera så bladet spänner över öppningen. sign: 'wc' ger toalettskylt.
-export function createDoor({
-  width = 0.88, height = 2.05, thickness = 0.045,
-  color = 0xf0efe9, sign = null, ajar = 0.3,
-} = {}) {
-  const door = new THREE.Group()
-
-  const hinge = new THREE.Group()
-  door.add(hinge)
-
-  const leafMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), leafMat)
-  leaf.position.set(width / 2, height / 2, 0)
-  hinge.add(leaf)
-
-  const steel = new THREE.MeshStandardMaterial({
-    color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
-  for (const dz of [1, -1]) { // handtag på båda sidor
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8), steel)
-    handle.rotation.z = Math.PI / 2
-    handle.position.set(width - 0.1, 1.0, dz * (thickness / 2 + 0.02))
-    hinge.add(handle)
-    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), steel)
-    mount.rotation.x = Math.PI / 2
-    mount.position.set(width - 0.15, 1.0, dz * (thickness / 2 + 0.012))
-    hinge.add(mount)
-  }
-
-  if (sign === 'wc') {
-    const signMat = wcSignMaterial()
-    for (const dz of [1, -1]) {
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), signMat)
-      plate.position.set(width / 2, 1.6, dz * (thickness / 2 + 0.002))
-      plate.rotation.y = dz === 1 ? 0 : Math.PI
-      hinge.add(plate)
-    }
-  }
-
-// ── dörrens tillstånd och rörelse ──
-  const OPEN_ANGLE = -1.9 // nästan rakt upp mot väggen (negativ = inåt, som ajar)
-  let targetAngle = ajar  // börjar på glänt
-  hinge.rotation.y = ajar
-
-  door.userData = {
-    hinge,
-    isOpen: ajar !== 0,
-    label: 'Dörr',
-    onInteract: () => {
-      door.userData.isOpen = !door.userData.isOpen
-      targetAngle = door.userData.isOpen ? OPEN_ANGLE : 0
-      door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
-    },
-  }
-  door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
-
-  // animation: exponentiell dämpning mot målet (kamerazoomens formel)
-  leaf.onBeforeRender = () => {
-    const diff = targetAngle - hinge.rotation.y
-    if (Math.abs(diff) > 0.0005) {
-      hinge.rotation.y += diff * 0.1
-    }
-  }
-
-  door.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
-  return door
-}
-</file>
-
 <file path="src/GlassWall.js">
 import * as THREE from 'three'
 
@@ -2055,119 +1958,6 @@ export function createGlassWall({
   }
 
   return wall
-}
-</file>
-
-<file path="src/Lamp.js">
-import * as THREE from 'three'
-
-export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } = {}) {
-  const lamp = new THREE.Group()
-  const frameMat = new THREE.MeshStandardMaterial({ color })
-
-  const baseH  = 0.04
-  const shadeH = 0.22
-  const bulbR  = 0.07
-
-  const shadeBottom = height - shadeH
-  const bulbY       = shadeBottom + 0.04
-  const stemBottom  = baseH
-  const stemTop     = bulbY
-  const stemH       = stemTop - stemBottom
-
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, baseH, 16), frameMat)
-  base.position.y = baseH / 2
-  lamp.add(base)
-
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, stemH, 16), frameMat)
-  stem.position.y = stemBottom + stemH / 2
-  lamp.add(stem)
-
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(bulbR, 16, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffe0b0, emissiveIntensity: 1 })
-  )
-  bulb.position.y = bulbY
-  lamp.add(bulb)
-
-  const shade = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.20, shadeH, 16, 1, true),
-    new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide })
-  )
-  shade.position.y = shadeBottom + shadeH / 2
-  lamp.add(shade)
-
-  // SpotLight: en ljuskon som pekar rakt ner, och som kastar skugga
-  // (color, intensity, distance, angle, penumbra, decay)
-  const light = new THREE.SpotLight(0xffe0b0, intensity, 6, Math.PI / 4, 0.4, 2)
-  light.position.y = bulbY
-  light.target.position.y = 0      // riktas mot golvet → lyser nedåt
-  light.castShadow = true
-  light.shadow.mapSize.set(1024, 1024) // skärpa på skuggan
-  light.shadow.bias = -0.0005          // motar bort "skugg-akne" (flimrande ränder)
-  light.shadow.normalBias = 0.05       // och dess kusin: flimret på ytor i skuggkartans utkant
-  lamp.add(light)
-  lamp.add(light.target)           // målet måste också ligga i scenen
-
-  // userData-kontraktet: exponera det rummet behöver kunna styra.
-  // light = själva ljuskällan, bulb = den glödande sfären (så att
-  // "glödtråden" kan slockna visuellt när ljuset släcks).
-  lamp.userData = { light, bulb }
-
-  return lamp
-}
-
-// ─────────────────────────────────────────────────────────────
-// Vägglampett. VÄGGOBJEKT: origo i baksidans mitt, växer ut i +z.
-// Skärmen är en öppen halvöppen kon; ljuset är skugglöst (billigt).
-// ─────────────────────────────────────────────────────────────
-export function createWallLamp({ color = 0x2b2b30, intensity = 5 } = {}) {
-  const lamp = new THREE.Group()
-  const metal = new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.4 })
-
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.02), metal)
-  plate.position.z = 0.01
-  lamp.add(plate)
-
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 8), metal)
-  arm.rotation.x = Math.PI / 2
-  arm.position.z = 0.09
-  lamp.add(arm)
-
-  // skärm: öppen kon (openEnded) med mynningen nedåt
-  const shade = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.045, 0.08, 0.1, 14, 1, true),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide })
-  )
-  shade.position.set(0, -0.02, 0.17)
-  lamp.add(shade)
-
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.028, 10, 10),
-    new THREE.MeshStandardMaterial({
-      color: 0xfff6e0, emissive: 0xffe9b8, emissiveIntensity: 1.2 })
-  )
-  bulb.position.set(0, -0.05, 0.17)
-  lamp.add(bulb)
-
-  // riktigt ljus – men UTAN skuggor (ljusbudget-regeln)
-  const light = new THREE.SpotLight(0xffe9c8, intensity, 5, Math.PI / 3, 0.6, 1.5)
-  light.position.set(0, -0.04, 0.17)
-  light.castShadow = false
-  lamp.add(light)
-  const target = new THREE.Object3D()
-  target.position.set(0, -1.5, 0.5) // nedåt och lätt ut från väggen (mot handfatet)
-  lamp.add(target)
-  light.target = target
-
-  lamp.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
-
-  // userData-kontraktet: exponera det rummet behöver kunna styra.
-  // light = själva ljuskällan, bulb = den glödande sfären (så att
-  // "glödtråden" kan slockna visuellt när ljuset släcks).
-  lamp.userData = { light, bulb }
-
-  return lamp
 }
 </file>
 
@@ -3151,6 +2941,230 @@ export function createDesk({
 }
 </file>
 
+<file path="src/Door.js">
+import * as THREE from 'three'
+
+function wcSignMaterial() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#dfe2e5'
+  ctx.fillRect(0, 0, 128, 128)
+  ctx.fillStyle = '#33343a'
+  // herr: huvud, kropp, ben
+  ctx.beginPath(); ctx.arc(40, 30, 10, 0, Math.PI * 2); ctx.fill()
+  ctx.fillRect(30, 44, 20, 34)
+  ctx.fillRect(31, 80, 7, 26)
+  ctx.fillRect(42, 80, 7, 26)
+  // dam: huvud, klänning (triangel), ben
+  ctx.beginPath(); ctx.arc(88, 30, 10, 0, Math.PI * 2); ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(88, 44); ctx.lineTo(70, 82); ctx.lineTo(106, 82)
+  ctx.closePath(); ctx.fill()
+  ctx.fillRect(80, 82, 6, 24)
+  ctx.fillRect(92, 82, 6, 24)
+  // skiljelinje
+  ctx.fillRect(62, 24, 3, 82)
+  return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas) })
+}
+
+// Dörr. Origo = GÅNGJÄRNSLINJEN vid golvet; bladet sträcker sig
+// längs lokala +X. Placera gruppen där gångjärnet ska sitta och
+// rotera så bladet spänner över öppningen. sign: 'wc' ger toalettskylt.
+export function createDoor({
+  width = 0.88, height = 2.05, thickness = 0.045,
+  color = 0xf0efe9, sign = null, ajar = 0.3,
+} = {}) {
+  const door = new THREE.Group()
+
+  const hinge = new THREE.Group()
+  door.add(hinge)
+
+  const leafMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), leafMat)
+  leaf.position.set(width / 2, height / 2, 0)
+  hinge.add(leaf)
+
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  for (const dz of [1, -1]) { // handtag på båda sidor
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8), steel)
+    handle.rotation.z = Math.PI / 2
+    handle.position.set(width - 0.1, 1.0, dz * (thickness / 2 + 0.02))
+    hinge.add(handle)
+    const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 8), steel)
+    mount.rotation.x = Math.PI / 2
+    mount.position.set(width - 0.15, 1.0, dz * (thickness / 2 + 0.012))
+    hinge.add(mount)
+  }
+
+  if (sign === 'wc') {
+    const signMat = wcSignMaterial()
+    for (const dz of [1, -1]) {
+      const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), signMat)
+      plate.position.set(width / 2, 1.6, dz * (thickness / 2 + 0.002))
+      plate.rotation.y = dz === 1 ? 0 : Math.PI
+      hinge.add(plate)
+    }
+  }
+
+// ── dörrens tillstånd och rörelse ──
+  const OPEN_ANGLE = -1.9 // nästan rakt upp mot väggen (negativ = inåt, som ajar)
+  let targetAngle = ajar  // börjar på glänt
+  hinge.rotation.y = ajar
+
+  door.userData = {
+    hinge,
+    isOpen: ajar !== 0,
+    label: 'Dörr',
+    onInteract: () => {
+      door.userData.isOpen = !door.userData.isOpen
+      targetAngle = door.userData.isOpen ? OPEN_ANGLE : 0
+      door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
+    },
+  }
+  door.userData.label = door.userData.isOpen ? 'Stäng dörren' : 'Öppna dörren'
+
+  // Regi-ingång: ställ dörren PÅ GLÄNT utifrån. Glänt räknas INTE som öppen –
+  // spelarens interaktion växlar bara öppen/stängd, glänten nås aldrig den vägen
+  // (trycker man på en gläntad dörr öppnar man den helt).
+  // snap=true: hoppa dit direkt – för regi som sker utom synhåll, eftersom
+  // dämpningen i onBeforeRender bara kör när dörren renderas.
+  // snap=false: glid synligt dit (eget instrument, spara till rätt tillfälle).
+  door.userData.setAjar = (angle, { snap = true } = {}) => {
+    door.userData.isOpen = false
+    door.userData.label = 'Öppna dörren'
+    targetAngle = angle
+    if (snap) hinge.rotation.y = angle
+  }
+
+  // animation: exponentiell dämpning mot målet (kamerazoomens formel)
+  leaf.onBeforeRender = () => {
+    const diff = targetAngle - hinge.rotation.y
+    if (Math.abs(diff) > 0.0005) {
+      hinge.rotation.y += diff * 0.1
+    }
+  }
+
+  door.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
+  return door
+}
+</file>
+
+<file path="src/Lamp.js">
+import * as THREE from 'three'
+
+export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } = {}) {
+  const lamp = new THREE.Group()
+  const frameMat = new THREE.MeshStandardMaterial({ color })
+
+  const baseH  = 0.04
+  const shadeH = 0.22
+  const bulbR  = 0.07
+
+  const shadeBottom = height - shadeH
+  const bulbY       = shadeBottom + 0.04
+  const stemBottom  = baseH
+  const stemTop     = bulbY
+  const stemH       = stemTop - stemBottom
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, baseH, 16), frameMat)
+  base.position.y = baseH / 2
+  lamp.add(base)
+
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, stemH, 16), frameMat)
+  stem.position.y = stemBottom + stemH / 2
+  lamp.add(stem)
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(bulbR, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffe0b0, emissiveIntensity: 1 })
+  )
+  bulb.position.y = bulbY
+  lamp.add(bulb)
+
+  const shade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.20, shadeH, 16, 1, true),
+    new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide })
+  )
+  shade.position.y = shadeBottom + shadeH / 2
+  lamp.add(shade)
+
+  // SpotLight: en ljuskon som pekar rakt ner, och som kastar skugga
+  // (color, intensity, distance, angle, penumbra, decay)
+  const light = new THREE.SpotLight(0xffe0b0, intensity, 6, Math.PI / 4, 0.4, 2)
+  light.position.y = bulbY
+  light.target.position.y = 0      // riktas mot golvet → lyser nedåt
+  light.castShadow = true
+  light.shadow.mapSize.set(1024, 1024) // skärpa på skuggan
+  light.shadow.bias = -0.0005          // motar bort "skugg-akne" (flimrande ränder)
+  light.shadow.normalBias = 0.05       // och dess kusin: flimret på ytor i skuggkartans utkant
+  lamp.add(light)
+  lamp.add(light.target)           // målet måste också ligga i scenen
+
+  // userData-kontraktet: exponera det rummet behöver kunna styra.
+  // light = själva ljuskällan, bulb = den glödande sfären (så att
+  // "glödtråden" kan slockna visuellt när ljuset släcks).
+  lamp.userData = { light, bulb }
+
+  return lamp
+}
+
+// ─────────────────────────────────────────────────────────────
+// Vägglampett. VÄGGOBJEKT: origo i baksidans mitt, växer ut i +z.
+// Skärmen är en öppen halvöppen kon; ljuset är skugglöst (billigt).
+// ─────────────────────────────────────────────────────────────
+export function createWallLamp({ color = 0x2b2b30, intensity = 5 } = {}) {
+  const lamp = new THREE.Group()
+  const metal = new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.4 })
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.02), metal)
+  plate.position.z = 0.01
+  lamp.add(plate)
+
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.14, 8), metal)
+  arm.rotation.x = Math.PI / 2
+  arm.position.z = 0.09
+  lamp.add(arm)
+
+  // skärm: öppen kon (openEnded) med mynningen nedåt
+  const shade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.08, 0.1, 14, 1, true),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide })
+  )
+  shade.position.set(0, -0.02, 0.17)
+  lamp.add(shade)
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.028, 10, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0xfff6e0, emissive: 0xffe9b8, emissiveIntensity: 1.2 })
+  )
+  bulb.position.set(0, -0.05, 0.17)
+  lamp.add(bulb)
+
+  // riktigt ljus – men UTAN skuggor (ljusbudget-regeln)
+  const light = new THREE.SpotLight(0xffe9c8, intensity, 5, Math.PI / 3, 0.6, 1.5)
+  light.position.set(0, -0.04, 0.17)
+  light.castShadow = false
+  lamp.add(light)
+  const target = new THREE.Object3D()
+  target.position.set(0, -1.5, 0.5) // nedåt och lätt ut från väggen (mot handfatet)
+  lamp.add(target)
+  light.target = target
+
+  lamp.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
+
+  // userData-kontraktet: exponera det rummet behöver kunna styra.
+  // light = själva ljuskällan, bulb = den glödande sfären (så att
+  // "glödtråden" kan slockna visuellt när ljuset släcks).
+  lamp.userData = { light, bulb }
+
+  return lamp
+}
+</file>
+
 <file path="src/preview.js">
 import './style.css'
 import * as THREE from 'three'
@@ -3328,104 +3342,6 @@ export function createSouthRoom() {
   room.userData.obstacles = [glassWall]
 
   return room
-}
-</file>
-
-<file path="src/Corridor.js">
-import * as THREE from 'three'
-import { createSurveillanceCamera } from './Appliance.js'
-import { createBulletinBoard } from './Board.js'
-import { createPostIt } from './Spretigheter.js'
-import { createLurker, quantizedProgress } from './Lurker.js'
-
-// Korridoren. OBS: origo = VÄRLDENS origo (placeras 0,0,0 i main.js),
-// eftersom korridorens väggar redan ligger i världskoordinater.
-export function createCorridor(audioListener) {
-  const corridor = new THREE.Group()
-
-  // kamera på norra gaveln i östra benet, blickar söderut längs korridoren
-  const camera = createSurveillanceCamera()
-  camera.position.set(7, 2.55, -7.89) // väggen vänd mot +z → ingen rotation
-  corridor.add(camera)
-
-  // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
-  const board = createBulletinBoard()
-  board.position.set(6.11, 1.45, 2.5)
-  board.rotation.y = Math.PI / 2 // vänd ut i korridoren (+x)
-  corridor.add(board)
-
-  // post-it på tavlan – planterar "1984" redan vid spawn.
-  // Rosa, inte gul: två identiska lappar hade sett ut som en bugg.
-  const note1984 = createPostIt({ text: 'VARFÖR\n1984?', color: '#f2b8c6' })
-  board.add(note1984)
-  note1984.position.set(-0.25, 0.12, 0.03)
-
-  // ── skymten: engångsuppträdande i västra benet, armeras utifrån ──
-  let glimpse = 'waiting' // 'waiting' | 'armed' | 'playing' | 'done'
-  corridor.userData.armGlimpse = () => { if (glimpse === 'waiting') glimpse = 'armed' }
-
-  const walker = createLurker()
-  const GLIMPSE_FROM = new THREE.Vector3(-6.6, 0, 2.4)
-  const GLIMPSE_TO   = new THREE.Vector3(-7.6, 0, 0.2) // in i västra rumsöppningen
-  walker.position.copy(GLIMPSE_FROM)
-  // vänd i färdriktningen – yaw:en räknas SJÄLV, inte via lookAt: lookAt
-  // lagrar vridningar > 90° som Euler (π, rest, π), och spelgrenens
-  // rotation.z-skrivning river då sönder trippeln och välter figuren
-  // upp och ner i golvet. (Fotavtrycksbuggen – dyrt lärd.)
-  const walkDir = GLIMPSE_TO.clone().sub(GLIMPSE_FROM)
-  walker.rotation.set(0, Math.atan2(walkDir.x, walkDir.z), 0)
-  walker.visible = false
-  corridor.add(walker)
-  let glimpseStart = 0
-  // hasandet: förladdas som buildup.wav – synkkritiskt ljud får inte vänta på nätet
-  const hasSound = new THREE.Audio(audioListener)
-  new THREE.AudioLoader().load('/audio/hasande.wav', (b) => {
-    hasSound.setBuffer(b)
-    hasSound.setVolume(0.7)
-  })
-  let gazeHeld = 0 // hur länge blicken vilat rätt – skymten kräver en landad blick
-
-  // kallt lysrör i västra rumsöppningen, alltid på, alltid lite sjukt:
-  // gestalten ska läsas som SILUETT mot ljus – svart mot svart är ingen skymt
-  const doorGlow = new THREE.PointLight(0xcfe0ea, 2.4, 9) // starkare, längre räckvidd: hela fonden
-  doorGlow.position.set(-7.5, 2.6, 3.2)
-  corridor.add(doorGlow)
-
-  corridor.userData.onFrame = (player, delta) => {
-    // lysrörsflimret: jämnt sjukligt darr + enstaka djupa dippar
-    doorGlow.intensity = 1.0 + Math.random() * 0.25 - (Math.random() < 0.03 ? 0.8 : 0)
-
-    if (glimpse === 'done') return
-
-    if (glimpse === 'armed') {
-      const p = player.position
-      const inZone = p.x < -5.5 && p.z > -8 && p.z < -4.5 // NV-hörnet/norra västbenet
-      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion)
-      const toWalker = walker.position.clone().sub(p).setY(0).normalize()
-      const looking = inZone && forward.dot(toWalker) >= 0.6
-      if (!looking) { gazeHeld = 0; return }
-      gazeHeld += delta
-      if (gazeHeld < 0.4) return // blicken måste LANDA – annars spelar vi för ingen
-      glimpse = 'playing'
-      glimpseStart = performance.now() / 1000
-      walker.visible = true
-      player.userData.frozen = true // fötterna lyder inte – blicken är fri
-      if (hasSound.buffer) hasSound.play()
-    }
-
-    if (glimpse === 'playing') {
-      const t = (performance.now() / 1000 - glimpseStart) / 3.2 // långsammare: hinnas ses
-      walker.position.lerpVectors(GLIMPSE_FROM, GLIMPSE_TO, quantizedProgress(t, 6))
-      walker.rotation.z = Math.sin(performance.now() / 1000 * 1.1) * 0.045 // vaggningen
-      if (t >= 1.1) { // ett andetag i ljuset – sedan borta, för alltid
-        walker.removeFromParent()
-        player.userData.frozen = false // fötterna släpps i samma stund som den är borta
-        glimpse = 'done'
-      }
-    }
-  }
-
-  return corridor
 }
 </file>
 
@@ -3750,177 +3666,116 @@ export function createPostIt({ size = 0.076, text = 'BYT\nKODEN!!', color = '#f2
 }
 </file>
 
-<file path="src/WestRoom.js">
+<file path="src/Corridor.js">
 import * as THREE from 'three'
-import { createDesk } from './Desk.js'
-import { createLaptop } from './Laptop.js'
-import { createChair } from './Chair.js'
-import { createLamp, createWallLamp } from './Lamp.js'
-import { createPlant } from './Plant.js'
-import { createMirror } from './Mirror.js'
-import { createInnerWall } from './InnerWall.js'
-import { createDoor } from './Door.js'
-import {
-  createTiledFloor, createTiledWall, 
-  createToilet, createSink, 
-  createShower, createBathShelf
-} from './WhiteGoods.js'
-import { createBookshelf } from './BookShelf.js'
-import { createBasicPainting } from './Board.js'
-import { createLightSwitch } from './Appliance.js'
+import { createSurveillanceCamera } from './Appliance.js'
+import { createBulletinBoard } from './Board.js'
+import { createPostIt } from './Spretigheter.js'
+import { createLurker, quantizedProgress } from './Lurker.js'
 
-// Västra rummet. Origo i rummets mitt; placeras med set(-14, 0, 0) i main.js.
-// Norra halvan: arbetsplats. HELA södra delen (z 4.4–7.9): badrum bakom
-// innervägg med WC-dörr nära rummets ingång.
-export function createWestRoom() {
-  const room = new THREE.Group()
+// Korridoren. OBS: origo = VÄRLDENS origo (placeras 0,0,0 i main.js),
+// eftersom korridorens väggar redan ligger i världskoordinater.
+export function createCorridor(audioListener) {
+  const corridor = new THREE.Group()
 
-  // ── arbetsplatsen (oförändrad) ──
-  const desk = createDesk({ monitor: false })
-  desk.position.set(0, 0, -4)
-  room.add(desk)
+  // kamera på norra gaveln i östra benet, blickar söderut längs korridoren
+  const camera = createSurveillanceCamera()
+  camera.position.set(7, 2.55, -7.89) // väggen vänd mot +z → ingen rotation
+  corridor.add(camera)
+  // väcks utifrån vid CCTV-sekvensens slut – korridoren erbjuder,
+  // main.js knyter (samma mönster som armGlimpse)
+  let camAwake = false
+  let camYaw = 0 // servots nuvarande vridning – dämpningen behöver ett minne
+  corridor.userData.awakenCamera = () => { camAwake = true; camera.userData.awake = true }
 
-  const laptop = createLaptop()
-  laptop.position.set(0, 0.77, -3.9)
-  room.add(laptop)
+  // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
+  const board = createBulletinBoard()
+  board.position.set(6.11, 1.45, 2.5)
+  board.rotation.y = Math.PI / 2 // vänd ut i korridoren (+x)
+  corridor.add(board)
 
-  const chair = createChair()
-  chair.position.set(0, 0, -2.9)
-  chair.rotation.y = Math.PI
-  room.add(chair)
+  // post-it på tavlan – planterar "1984" redan vid spawn.
+  // Rosa, inte gul: två identiska lappar hade sett ut som en bugg.
+  const note1984 = createPostIt({ text: 'VARFÖR\n1984?', color: '#f2b8c6' })
+  board.add(note1984)
+  note1984.position.set(-0.25, 0.12, 0.03)
 
-  const deskLamp = createLamp({ height: 0.7 })
-  deskLamp.position.set(-0.5, 0.75, -4)
-  room.add(deskLamp)
+  // ── skymten: engångsuppträdande i västra benet, armeras utifrån ──
+  let glimpse = 'waiting' // 'waiting' | 'armed' | 'playing' | 'done'
+  corridor.userData.armGlimpse = () => { if (glimpse === 'waiting') glimpse = 'armed' }
 
-  //golvlampa vid ingången
-  const floorLamp = createLamp()
-  floorLamp.position.set(5.5, 0, -1)
-  room.add(floorLamp)
+  const walker = createLurker()
+  const GLIMPSE_FROM = new THREE.Vector3(-6.6, 0, 2.4)
+  const GLIMPSE_TO   = new THREE.Vector3(-7.6, 0, 0.2) // in i västra rumsöppningen
+  walker.position.copy(GLIMPSE_FROM)
+  // vänd i färdriktningen – yaw:en räknas SJÄLV, inte via lookAt: lookAt
+  // lagrar vridningar > 90° som Euler (π, rest, π), och spelgrenens
+  // rotation.z-skrivning river då sönder trippeln och välter figuren
+  // upp och ner i golvet. (Fotavtrycksbuggen – dyrt lärd.)
+  const walkDir = GLIMPSE_TO.clone().sub(GLIMPSE_FROM)
+  walker.rotation.set(0, Math.atan2(walkDir.x, walkDir.z), 0)
+  walker.visible = false
+  corridor.add(walker)
+  let glimpseStart = 0
+  // hasandet: förladdas som buildup.wav – synkkritiskt ljud får inte vänta på nätet
+  const hasSound = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/hasande.wav', (b) => {
+    hasSound.setBuffer(b)
+    hasSound.setVolume(0.7)
+  })
+  let gazeHeld = 0 // hur länge blicken vilat rätt – skymten kräver en landad blick
 
-  // strömbrytare vid ingången
-  const lightSwitch = createLightSwitch()
-  lightSwitch.position.set(5.87, 1.2, 0.75)
-  lightSwitch.rotation.y = -Math.PI / 2
-  room.add(lightSwitch)
+  // kallt lysrör i västra rumsöppningen, alltid på, alltid lite sjukt:
+  // gestalten ska läsas som SILUETT mot ljus – svart mot svart är ingen skymt
+  const doorGlow = new THREE.PointLight(0xcfe0ea, 2.4, 9) // starkare, längre räckvidd: hela fonden
+  doorGlow.position.set(-7.5, 2.6, 3.2)
+  corridor.add(doorGlow)
 
-  // ── koppla brytaren till golvlampan ──
-  // Blueprinten vet inget om lampor; rummet, som skapade båda, drar tråden.
-  const LAMP_INTENSITY = floorLamp.userData.light.intensity // spara "på"-styrkan
+  corridor.userData.onFrame = (player, delta) => {
+    // lysrörsflimret: jämnt sjukligt darr + enstaka djupa dippar
+    doorGlow.intensity = 1.0 + Math.random() * 0.25 - (Math.random() < 0.03 ? 0.8 : 0)
 
-  lightSwitch.userData.label = 'Släck lampan' // startläge: på
-  lightSwitch.userData.onInteract = () => {
-    const on = !lightSwitch.userData.on
-    lightSwitch.userData.on = on
-    lightSwitch.userData.hinge.rotation.x = on ? 0.12 : -0.12
-    floorLamp.userData.light.intensity = on ? LAMP_INTENSITY : 0
-    floorLamp.userData.bulb.material.emissiveIntensity = on ? 1 : 0
-    lightSwitch.userData.label = on ? 'Släck lampan' : 'Tänd lampan'
+    // ── kameran följer: dämpat servo, aldrig in i egen vägg ──
+    // (FÖRE glimpse-returnerna – annars dör blicken när skymten är klar)
+    if (camAwake) {
+      const d = player.position.clone().sub(camera.position) // korridoren står i världsorigo → lokalt = världen
+      const targetYaw = THREE.MathUtils.clamp(Math.atan2(d.x, d.z), -1.15, 1.15)
+      camYaw = THREE.MathUtils.damp(camYaw, targetYaw, 2.2, delta)
+      camera.userData.pivot.rotation.set(camera.userData.tilt, camYaw, 0) // HELA rotationen, varje frame
+    }
+
+    if (glimpse === 'done') return
+
+    if (glimpse === 'armed') {
+      const p = player.position
+      const inZone = p.x < -5.5 && p.z > -8 && p.z < -4.5 // NV-hörnet/norra västbenet
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quaternion)
+      const toWalker = walker.position.clone().sub(p).setY(0).normalize()
+      const looking = inZone && forward.dot(toWalker) >= 0.6
+      if (!looking) { gazeHeld = 0; return }
+      gazeHeld += delta
+      if (gazeHeld < 0.4) return // blicken måste LANDA – annars spelar vi för ingen
+      glimpse = 'playing'
+      glimpseStart = performance.now() / 1000
+      walker.visible = true
+      player.userData.frozen = true // fötterna lyder inte – blicken är fri
+      if (hasSound.buffer) hasSound.play()
+    }
+
+    if (glimpse === 'playing') {
+      const t = (performance.now() / 1000 - glimpseStart) / 3.2 // långsammare: hinnas ses
+      walker.position.lerpVectors(GLIMPSE_FROM, GLIMPSE_TO, quantizedProgress(t, 6))
+      walker.rotation.z = Math.sin(performance.now() / 1000 * 1.1) * 0.045 // vaggningen
+      if (t >= 1.1) { // ett andetag i ljuset – sedan borta, för alltid
+        walker.removeFromParent()
+        player.userData.frozen = false // fötterna släpps i samma stund som den är borta
+        glimpse = 'done'
+        corridor.userData.onGlimpseDone?.() // main.js kan haka regi på ögonblicket
+      }
+    }
   }
 
-  // bokhylla mot södra väggen (väggens mitt = x 0, z 0)
-  const bookcase = createBookshelf({height: 2.0, width: 1.8, depth: 0.3})
-  bookcase.position.set(0, 0, 4)
-  bookcase.rotation.y = Math.PI
-  room.add(bookcase)
-
-  // naivistisk båt-målning på västra väggen
-  const kidsPainting = createBasicPainting({height: 1.2, width: 2.4, motif: 'boat'})          // slumpar hus eller båt
-  kidsPainting.position.set(-5.85, 1.3, -1)            // mot väggen, nudgad ut
-  kidsPainting.rotation.y = Math.PI / 2                          // rotera efter vägg som vanligt
-  room.add(kidsPainting)
-
-  // naivistisk hus-målning på norra väggen
-  const housePainting = createBasicPainting({height: 1.2, width: 2.4, motif: 'house'})          // slumpar hus eller båt
-  housePainting.position.set(0, 1.3, -7.8)            // mot väggen, nudgad ut
-  room.add(housePainting)
-
-  // ── badrummet: hela bredden, z 4.4–7.9 ──
-  // norrvägg tvärs över rummet, dörröppning förskjuten österut (nära ingången)
-  const bathWall = createInnerWall({ length: 12, doorWidth: 0.9, doorOffset: 3.5 })
-  bathWall.position.set(0, 0, 4.4) // öppningen hamnar vid x 3.05–3.95
-  room.add(bathWall)
-
-  // WC-dörr: gångjärn vid öppningens västra kant, bladet spänner österut.
-  // Negativ ajar-vinkel = öppnas IN i badrummet (+z).
-  const bathDoor = createDoor({ sign: 'wc', ajar: -0.45 })
-  bathDoor.position.set(3.05, 0, 4.4)
-  room.add(bathDoor)
-
-  // kaklat golv över hela zonen
-  const bathFloor = createTiledFloor({
-    width: 11.76, depth: 3.48, tileSize: 0.4,
-    colorA: '#dcebe8', colorB: '#b7d6cf',
-  })
-  bathFloor.position.set(0, 0, 6.14) // y sätts av blueprinten (0.02)
-  room.add(bathFloor)
-
-  // kakel golv-till-tak på södra, västra och östra väggen
-  const bathTileSouth = createTiledWall({
-    width: 11.76, height: 3, colorA: '#dcebe8', colorB: '#b7d6cf',
-  })
-  bathTileSouth.position.set(0, 1.5, 7.88)
-  bathTileSouth.rotation.y = Math.PI
-  room.add(bathTileSouth)
-
-  const bathTileWest = createTiledWall({
-    width: 3.44, height: 3, colorA: '#dcebe8', colorB: '#b7d6cf',
-  })
-  bathTileWest.position.set(-5.87, 1.5, 6.16)
-  bathTileWest.rotation.y = Math.PI / 2
-  room.add(bathTileWest)
-
-  const bathTileEast = createTiledWall({
-    width: 3.44, height: 3, colorA: '#dcebe8', colorB: '#b7d6cf',
-  })
-  bathTileEast.position.set(5.87, 1.5, 6.16)
-  bathTileEast.rotation.y = -Math.PI / 2
-  room.add(bathTileEast)
-
-  // dusch i sydvästhörnet
-  const shower = createShower()
-  shower.position.set(-5.3, 0, 7.3)
-  shower.rotation.y = Math.PI / 2
-  room.add(shower)
-
-  // toalett och handfat med spegel längs södra väggen
-  const toilet = createToilet()
-  toilet.position.set(-3, 0, 7.45)
-  toilet.rotation.y = Math.PI
-  room.add(toilet)
-
-  const sink = createSink()
-  sink.position.set(-1.2, 0, 7.5)
-  sink.rotation.y = Math.PI
-  room.add(sink)
-
-  const bathMirror = createMirror(0.7, 0.9)
-  bathMirror.position.set(-1.2, 1.55, 7.84)
-  bathMirror.rotation.y = Math.PI
-  room.add(bathMirror)
-
-  // planta inne i badrummet – de trivs i fukten
-  const plant = createPlant()
-  plant.position.set(5, 0, 7)
-  room.add(plant)
-
-  // lampett ovanför spegeln (spegelns överkant ligger på 2.0)
-  const mirrorLamp = createWallLamp()
-  mirrorLamp.position.set(-1.2, 2.2, 7.88)
-  mirrorLamp.rotation.y = Math.PI
-  room.add(mirrorLamp)
-
-  // hylla på västra väggen bredvid duschen (duschen slutar vid z ≈ 6.8)
-  const showerShelf = createBathShelf()
-  showerShelf.position.set(-5.87, 1.2, 5.9)
-  showerShelf.rotation.y = Math.PI / 2
-  room.add(showerShelf)
-
-  // solida delar som spelare och kamera ska krocka med
-  room.userData.colliders = [bathWall, bathDoor]
-  room.userData.interactables = [bathDoor, lightSwitch]
-
-  return room
+  return corridor
 }
 </file>
 
@@ -5242,10 +5097,16 @@ export function createSurveillanceCamera({ color = 0xe8e9eb, tilt = 0.5 } = {}) 
   pivot.add(led)
 
   body.onBeforeRender = () => {
+    if (cam.userData.awake) { ledMat.emissiveIntensity = 1.8; return } // fast sken: någon tittar NU
     const t = performance.now() / 1000
-    ledMat.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.6 : 0.1
+    ledMat.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.6 : 0.1 // blink: bara en kamera på timer
   }
 
+  // exponeras för rummet: pivoten är kamerans nacke, awake dess tillstånd.
+  // Fabriken förblir dum – VAD blicken följer bestämmer rummet.
+  cam.userData.pivot = pivot
+  cam.userData.tilt = tilt
+  cam.userData.awake = false
   return shadowify(cam)
 }
 
@@ -5275,6 +5136,376 @@ export function addWaterCoolerSound(cooler, listener) {
   const play = createOneShotSound(cooler, listener, '/audio/drink.mp3', 0.6)
   cooler.userData.label = 'Drick vatten'
   cooler.userData.onInteract = play
+}
+</file>
+
+<file path="src/WestRoom.js">
+import * as THREE from 'three'
+import { createDesk } from './Desk.js'
+import { createLaptop } from './Laptop.js'
+import { createChair } from './Chair.js'
+import { createLamp, createWallLamp } from './Lamp.js'
+import { createPlant } from './Plant.js'
+import { createMirror } from './Mirror.js'
+import { createInnerWall } from './InnerWall.js'
+import { createDoor } from './Door.js'
+import {
+  createTiledFloor, createTiledWall, 
+  createToilet, createSink, 
+  createShower, createBathShelf
+} from './WhiteGoods.js'
+import { createBookshelf } from './BookShelf.js'
+import { createBasicPainting } from './Board.js'
+import { createLightSwitch } from './Appliance.js'
+
+// Västra rummet. Origo i rummets mitt; placeras med set(-14, 0, 0) i main.js.
+// Norra halvan: arbetsplats. HELA södra delen (z 4.4–7.9): badrum bakom
+// innervägg med WC-dörr nära rummets ingång.
+export function createWestRoom(audioListener) {
+  const room = new THREE.Group()
+
+  // ── arbetsplatsen (oförändrad) ──
+  const desk = createDesk({ monitor: false })
+  desk.position.set(0, 0, -4)
+  room.add(desk)
+
+  const laptop = createLaptop()
+  laptop.position.set(0, 0.77, -3.9)
+  room.add(laptop)
+
+  const chair = createChair()
+  chair.position.set(0, 0, -2.9)
+  chair.rotation.y = Math.PI
+  room.add(chair)
+
+  const deskLamp = createLamp({ height: 0.7 })
+  deskLamp.position.set(-0.5, 0.75, -4)
+  room.add(deskLamp)
+
+  //golvlampa vid ingången
+  const floorLamp = createLamp()
+  floorLamp.position.set(5.5, 0, -1)
+  room.add(floorLamp)
+
+  // strömbrytare vid ingången
+  const lightSwitch = createLightSwitch()
+  lightSwitch.position.set(5.87, 1.2, 0.75)
+  lightSwitch.rotation.y = -Math.PI / 2
+  room.add(lightSwitch)
+
+  // ── lampetter: två per vägg (norr, väster, badrumsväggen) ──
+  // Östra väggen hoppas över med flit: spillrisken genom rumsöppningen
+  // (akneläxans ursprung). Accentnivå, inte rumsbelysning – ljusöar.
+  const wallLamps = []
+  const sconceSpots = [
+    { x: -2.2,  z: -7.85, ry: 0 },            // norr, flankerar husmålningen
+    { x:  2.2,  z: -7.85, ry: 0 },
+    { x: -5.87, z: -3.2,  ry: Math.PI / 2 },  // väster, flankerar båtmålningen
+    { x: -5.87, z:  1.2,  ry: Math.PI / 2 },
+    { x: -2.5,  z:  4.32, ry: Math.PI },      // badrumsväggen (dörröppning 3.05–3.95)
+    { x:  2.0,  z:  4.32, ry: Math.PI },
+  ]
+  for (const { x, z, ry } of sconceSpots) {
+    const sconce = createWallLamp({ intensity: 2.8 })
+    sconce.userData.light.distance = 3.5 // kort räckvidd = pöl, inte flöde
+    sconce.position.set(x, 2.2, z)
+    sconce.rotation.y = ry
+    room.add(sconce)
+    wallLamps.push(sconce)
+  }
+
+  // ── kretsen: brytaren styr ALLT kontorsljus i rummet ──
+  // Golvlampa och lampetter delar userData-kontrakt ({ light, bulb }),
+  // så kretsen behandlar dem lika. Varje lampas egen "på"-styrka
+  // fångas vid start (golvlampan 12, lampetterna 2.8).
+  // Badrummets spegellampett står MEDVETET utanför – egen regi senare.
+  const circuit = [floorLamp, ...wallLamps].map(l => ({
+    lamp: l, onIntensity: l.userData.light.intensity,
+  }))
+  const setLampsOn = (on) => {
+    lightSwitch.userData.on = on
+    lightSwitch.userData.hinge.rotation.x = on ? 0.12 : -0.12
+    for (const { lamp, onIntensity } of circuit) {
+      lamp.userData.light.intensity = on ? onIntensity : 0
+      lamp.userData.bulb.material.emissiveIntensity = on ? 1 : 0
+    }
+    lightSwitch.userData.label = on ? 'Släck lamporna' : 'Tänd lamporna'
+  }
+  lightSwitch.userData.label = 'Släck lamporna' // startläge: på
+  lightSwitch.userData.onInteract = () => setLampsOn(!lightSwitch.userData.on)
+
+  // bokhylla mot södra väggen (väggens mitt = x 0, z 0)
+  const bookcase = createBookshelf({height: 2.0, width: 1.8, depth: 0.3})
+  bookcase.position.set(0, 0, 4)
+  bookcase.rotation.y = Math.PI
+  room.add(bookcase)
+
+  // naivistisk båt-målning på västra väggen
+  const kidsPainting = createBasicPainting({height: 1.2, width: 2.4, motif: 'boat'})          // slumpar hus eller båt
+  kidsPainting.position.set(-5.85, 1.3, -1)            // mot väggen, nudgad ut
+  kidsPainting.rotation.y = Math.PI / 2                          // rotera efter vägg som vanligt
+  room.add(kidsPainting)
+
+  // naivistisk hus-målning på norra väggen
+  const housePainting = createBasicPainting({height: 1.2, width: 2.4, motif: 'house'})          // slumpar hus eller båt
+  housePainting.position.set(0, 1.3, -7.8)            // mot väggen, nudgad ut
+  room.add(housePainting)
+
+  // ── badrummet: hela bredden, z 4.4–7.9 ──
+  // norrvägg tvärs över rummet, dörröppning förskjuten österut (nära ingången)
+  const bathWall = createInnerWall({ length: 12, doorWidth: 0.9, doorOffset: 3.5 })
+  bathWall.position.set(0, 0, 4.4) // öppningen hamnar vid x 3.05–3.95
+  room.add(bathWall)
+
+  // WC-dörr: gångjärn vid öppningens västra kant, bladet spänner österut.
+  // NORMALLÄGE STÄNGD (ajar: 0). På glänt är reserverat för regi:
+  // bathDoor.userData.setAjar(-0.45) – negativ vinkel = in i badrummet (+z).
+  const bathDoor = createDoor({ sign: 'wc', ajar: 0 })
+  bathDoor.position.set(3.05, 0, 4.4)
+  room.add(bathDoor)
+
+  // kaklat golv över hela zonen
+  const bathFloor = createTiledFloor({
+    width: 11.76, depth: 3.48, tileSize: 0.4,
+    colorA: '#dcebe8', colorB: '#b7d6cf',
+  })
+  bathFloor.position.set(0, 0, 6.14) // y sätts av blueprinten (0.02)
+  room.add(bathFloor)
+
+  // kakel golv-till-tak på södra, västra och östra väggen
+  const bathTileSouth = createTiledWall({
+    width: 11.76, height: 3, colorA: '#dcebe8', colorB: '#b7d6cf',
+  })
+  bathTileSouth.position.set(0, 1.5, 7.88)
+  bathTileSouth.rotation.y = Math.PI
+  room.add(bathTileSouth)
+
+  const bathTileWest = createTiledWall({
+    width: 3.44, height: 3, colorA: '#dcebe8', colorB: '#b7d6cf',
+  })
+  bathTileWest.position.set(-5.87, 1.5, 6.16)
+  bathTileWest.rotation.y = Math.PI / 2
+  room.add(bathTileWest)
+
+  const bathTileEast = createTiledWall({
+    width: 3.44, height: 3, colorA: '#dcebe8', colorB: '#b7d6cf',
+  })
+  bathTileEast.position.set(5.87, 1.5, 6.16)
+  bathTileEast.rotation.y = -Math.PI / 2
+  room.add(bathTileEast)
+
+  // dusch i sydvästhörnet
+  const shower = createShower()
+  shower.position.set(-5.3, 0, 7.3)
+  shower.rotation.y = Math.PI / 2
+  room.add(shower)
+
+  // ── duschens vatten: positionellt kontinuum vid duschhuvudet ──
+  // Laddas vid start, spelas först vid regi (onFigureVisit). Kranen är en
+  // VILANDE interactable (userData.disabled) tills vattnet rinner.
+  const showerSound = new THREE.PositionalAudio(audioListener)
+  // HRTF (default) interpolerar öronfilter per frame → sprakar vid rörelse
+  // (radions gamla åkomma – som då "botades" med att slopa positionalitet).
+  // equalpower: enkel panorering, behåller riktning + avstånd, artefaktfri.
+  showerSound.panner.panningModel = 'equalpower'
+  showerSound.position.set(0, 1.9, 0) // vid huvudet, inte i golvbrunnen
+  new THREE.AudioLoader().load('/audio/dusch.wav', (buffer) => {
+    showerSound.setBuffer(buffer)
+    showerSound.setLoop(true)
+    showerSound.setRefDistance(1.2)   // nära = fullt
+    showerSound.setRolloffFactor(2.2) // faller snabbt – ljudet BOR i badrummet
+    showerSound.setVolume(0.7)
+  })
+  shower.add(showerSound)
+
+  // ── vattenstrålen: rullande strimtextur på en öppen kon ──
+  // Huvudet sitter (ur createShower, width 0.95) på lokala (-0.1425, ~1.90, -0.155);
+  // karets ovansida på y 0.08. Strålen spänner däremellan och vidgas nedåt.
+  const waterCanvas = document.createElement('canvas')
+  waterCanvas.width = 64
+  waterCanvas.height = 256
+  const wctx = waterCanvas.getContext('2d')
+  for (let i = 0; i < 46; i++) {
+    const x = Math.random() * 64
+    const y = Math.random() * 256
+    const len = 20 + Math.random() * 70
+    wctx.strokeStyle = `rgba(235, 245, 250, ${0.25 + Math.random() * 0.4})`
+    wctx.lineWidth = 1 + Math.random() * 1.5
+    // varje strimma ritas ÄVEN ett varv upp – annars skvallrar wrap-kanten
+    // om loopvarvet som en söm (samma tanke som ljudloopens korsfade)
+    wctx.beginPath(); wctx.moveTo(x, y); wctx.lineTo(x, y + len); wctx.stroke()
+    wctx.beginPath(); wctx.moveTo(x, y - 256); wctx.lineTo(x, y - 256 + len); wctx.stroke()
+  }
+  const waterTex = new THREE.CanvasTexture(waterCanvas)
+  waterTex.wrapS = THREE.RepeatWrapping
+  waterTex.wrapT = THREE.RepeatWrapping
+  waterTex.repeat.set(2, 1)
+
+  const waterGroup = new THREE.Group()
+  const stream = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.10, 1.82, 12, 1, true), // öppen: bara manteln
+    new THREE.MeshBasicMaterial({
+      map: waterTex, transparent: true, opacity: 0.55,
+      depthWrite: false, side: THREE.DoubleSide,
+    })
+  )
+  stream.position.set(-0.1425, 0.99, -0.155) // mitt mellan huvud och kar
+  waterGroup.add(stream)
+
+  // stänkskiva där strålen träffar karet – säljer nedslaget för en polygon
+  const splash = new THREE.Mesh(
+    new THREE.CircleGeometry(0.13, 16),
+    new THREE.MeshBasicMaterial({ color: 0xeef6f8, transparent: true, opacity: 0.3, depthWrite: false })
+  )
+  splash.rotation.x = -Math.PI / 2
+  splash.position.set(-0.1425, 0.086, -0.155)
+  waterGroup.add(splash)
+
+  waterGroup.visible = false // vattnet står av tills regin vrider på
+  shower.add(waterGroup)
+
+  // PENSEL, inte klocka: ren funktion av väggklockan – fryser ofarligt vid cull.
+  stream.onBeforeRender = () => {
+    waterTex.offset.y = (performance.now() / 1000 * 1.7) % 1
+  }
+
+  shower.userData.label = 'Stäng av vattnet'
+  shower.userData.disabled = true
+  shower.userData.onInteract = () => {
+    // Klippa brus mitt i = ett klick, alltså en transient – precis det vi
+    // aldrig syntetiserar, insmuget via stop(). Därför: gain-ramp till noll
+    // (ambienceLevel-mönstret), stoppa först när rampen är nere.
+    if (showerSound.isPlaying) {
+      const g = showerSound.gain.gain
+      const ctx = THREE.AudioContext.getContext()
+      g.cancelScheduledValues(ctx.currentTime)
+      g.setValueAtTime(g.value, ctx.currentTime)
+      g.linearRampToValueAtTime(0, ctx.currentTime + 0.5)
+      setTimeout(() => showerSound.stop(), 550)
+      setTimeout(() => { waterGroup.visible = false }, 350) // strålen hinner falla klart medan ljudet rampar
+    }
+    shower.userData.disabled = true // kranen somnar om – engångsgest
+    room.userData.onWaterOff?.() // West ropar: vattnet är av – main hakar regi här
+  }
+
+  // toalett och handfat med spegel längs södra väggen
+  const toilet = createToilet()
+  toilet.position.set(-3, 0, 7.45)
+  toilet.rotation.y = Math.PI
+  room.add(toilet)
+
+  const sink = createSink()
+  sink.position.set(-1.2, 0, 7.5)
+  sink.rotation.y = Math.PI
+  room.add(sink)
+
+  const bathMirror = createMirror(0.7, 0.9)
+  bathMirror.position.set(-1.2, 1.55, 7.84)
+  bathMirror.rotation.y = Math.PI
+  room.add(bathMirror)
+
+  // ── imman: kondensfilm 2 mm framför spegelglaset ──
+  // OMVÄND scribble: vi målar inte skrift, vi RADERAR dis (destination-out).
+  // I hålen speglar Reflectorn sig – blanka fingerdrag i matt film.
+  const FOG_TEXT = 'DU SÅG MIG' // ratt: budskapet
+  const fogCanvas = document.createElement('canvas')
+  fogCanvas.width = 384  // samma proportion som glaset (0.6 × 0.8)
+  fogCanvas.height = 512
+  const fctx = fogCanvas.getContext('2d')
+
+  // grundslöjan + ojämnhet (kondens är aldrig jämn)
+  fctx.fillStyle = 'rgba(214, 223, 227, 0.6)'
+  fctx.fillRect(0, 0, 384, 512)
+  for (let i = 0; i < 120; i++) {
+    fctx.fillStyle = `rgba(255, 255, 255, ${0.02 + Math.random() * 0.05})`
+    fctx.beginPath()
+    fctx.arc(Math.random() * 384, Math.random() * 512, 8 + Math.random() * 30, 0, Math.PI * 2)
+    fctx.fill()
+  }
+
+  // härifrån RADERAR allt vi ritar
+  fctx.globalCompositeOperation = 'destination-out'
+
+  // rinnspår: kondensen har börjat rinna – vingliga klara strimmor
+  for (let i = 0; i < 7; i++) {
+    let x = Math.random() * 384
+    const y0 = Math.random() * 180
+    fctx.strokeStyle = 'rgba(0, 0, 0, 0.8)'
+    fctx.lineWidth = 2 + Math.random() * 2
+    fctx.beginPath()
+    fctx.moveTo(x, y0)
+    for (let y = y0; y < y0 + 120 + Math.random() * 160; y += 14) {
+      x += (Math.random() - 0.5) * 6
+      fctx.lineTo(x, y)
+    }
+    fctx.stroke()
+  }
+
+  // skriften: fingerdrag = hål. Scribble-grenens darr, per tecken.
+  // Alpha 0.92, inte 1.0 – fingret lämnar en hinna kvar.
+  fctx.font = 'bold 58px sans-serif'
+  fctx.textBaseline = 'middle'
+  let totalW = 0
+  for (const ch of FOG_TEXT) totalW += fctx.measureText(ch).width + 4
+  let penX = (384 - totalW) / 2
+  for (const ch of FOG_TEXT) {
+    const w = fctx.measureText(ch).width
+    fctx.save()
+    fctx.translate(penX + w / 2, 210 + (Math.random() - 0.5) * 10)
+    fctx.rotate((Math.random() - 0.5) * 0.14)
+    fctx.fillStyle = 'rgba(0, 0, 0, 0.92)'
+    fctx.fillText(ch, -w / 2, 0)
+    fctx.restore()
+    penX += w + 4
+  }
+  fctx.globalCompositeOperation = 'source-over' // städa efter sig
+
+  const mirrorFog = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.6, 0.8),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fogCanvas), transparent: true, depthWrite: false })
+  )
+  mirrorFog.position.z = 0.024 // 2 mm framför reflectorn (post-it-konventionen)
+  mirrorFog.renderOrder = 2
+  mirrorFog.visible = false // dis finns bara efter besöket
+  bathMirror.add(mirrorFog)
+
+  // planta inne i badrummet – de trivs i fukten
+  const plant = createPlant()
+  plant.position.set(5, 0, 7)
+  room.add(plant)
+
+  // lampett ovanför spegeln (spegelns överkant ligger på 2.0)
+  const mirrorLamp = createWallLamp()
+  mirrorLamp.position.set(-1.2, 2.2, 7.88)
+  mirrorLamp.rotation.y = Math.PI
+  room.add(mirrorLamp)
+
+  // hylla på västra väggen bredvid duschen (duschen slutar vid z ≈ 6.8)
+  const showerShelf = createBathShelf()
+  showerShelf.position.set(-5.87, 1.2, 5.9)
+  showerShelf.rotation.y = Math.PI / 2
+  room.add(showerShelf)
+
+  // ── regi-ingång: figuren har precis varit här ──
+  // Armeras av main.js när korridorskymten spelat klart. Spåren:
+  // släckt rum (brytaren i av-läge – någon släckte), gläntad badrumsdörr
+  // (någon stängde inte efter sig) och duschen som står och rinner.
+  // Fördröjningen på ljuset: figuren försvinner in – ett par steg – och
+  // ljuset dör. Brytaren sitter ju precis innanför öppningen; DEN släckte.
+room.userData.onFigureVisit = () => {
+    setTimeout(() => setLampsOn(false), 1200)
+    bathDoor.userData.setAjar(-0.45) // snäpper direkt – dörren är utom synhåll
+    if (showerSound.buffer) showerSound.play() // vattnet står redan på när spelaren kommer
+    waterGroup.visible = true // ...och syns
+    mirrorFog.visible = true // ...och spegeln är immig – med besked
+    shower.userData.disabled = false // kranen väcks
+  }
+
+  // solida delar som spelare och kamera ska krocka med
+  room.userData.colliders = [bathWall, bathDoor]
+  room.userData.interactables = [bathDoor, lightSwitch, shower]
+
+  return room
 }
 </file>
 
@@ -5352,10 +5583,25 @@ export function createEastRoom(audioListener) {
   // Återanvänder onInteract rakt av – fjärrstart och I-tryck ÄR samma sak.
   room.userData.startBrew = () => coffeeMaker.userData.onInteract()
 
-  // onFrame, INTE onBeforeRender: pulsen måste slå även när ingen ser
+// onFrame, INTE onBeforeRender: pulsen måste slå även när ingen ser
   // kannan – annars fryser progresskollen när meshen cullas och plinget
   // avfyras först när spelaren råkar titta hit. (Handoffens gamla läxa.)
-  room.userData.onFrame = () => {
+  // Radions hörbarhet bor också här: varje frame, oavsett vad som syns.
+  const RADIO_BASE = 0.6  // full musikvolym intill radion
+  const SPRAK_BASE = 0.8
+  const RADIO_NEAR = 2    // hitom: fullt
+  const RADIO_FAR = 45    // bortom: tyst
+  const radioPos = new THREE.Vector3()
+  room.userData.onFrame = (player) => {
+    // ── radions volym: avstånd in, gain ut – kvadrerad kurva faller naturligare.
+    //    setVolume är internt utslätad (setTargetAtTime) – stegen KAN inte knastra.
+    radio.getWorldPosition(radioPos)
+    const d = radioPos.distanceTo(player.position)
+    const near = THREE.MathUtils.clamp(1 - (d - RADIO_NEAR) / (RADIO_FAR - RADIO_NEAR), 0, 1)
+    speaker.setVolume(RADIO_BASE * near * near)
+    sprak.setVolume(SPRAK_BASE * near * near)
+
+    // ── bryggpulsen (oförändrad) ──
     if (brew.state !== 'brewing') return
     const elapsed = performance.now() / 1000 - brew.start
     const progress = Math.min(elapsed / BREW_TIME, 1)
@@ -5717,8 +5963,20 @@ export function createEastRoom(audioListener) {
     { name: 'Hisskanalen', file: '/audio/hissmusik.mp3' },
   ]
 
-const speaker = new THREE.Audio(audioListener)
-  radio.add(speaker) // harmlöst – Audio bryr sig inte om var den sitter
+// Manuell avståndsvolym (slägga 2.0): webbläsarens panner stegar sina
+  // gain-omräkningar vid rörelse – duschens BRUS dränker stegen, radions
+  // TONER avslöjar dem som knaster. Så vi tar själva kontrollen över det
+  // enda vi behöver: volym efter avstånd, räknad i rummets onFrame.
+  // Ingen panorering = inget som kan spraka utom det vi själva skriver.
+  const speaker = new THREE.Audio(audioListener)
+  radio.add(speaker)
+
+  // spraket: radions födsloljud – förladdat (synkkritiskt)
+  const sprak = new THREE.Audio(audioListener)
+  new THREE.AudioLoader().load('/audio/radiosprak.wav', (b) => {
+    sprak.setBuffer(b)
+  })
+  radio.add(sprak)
 
   const audioLoader = new THREE.AudioLoader()
   const buffers = {} // cache: fil → avkodat ljud, laddas först vid behov
@@ -5727,10 +5985,9 @@ const speaker = new THREE.Audio(audioListener)
     if (speaker.isPlaying) speaker.stop()
     if (!file) return
     const start = (buffer) => {
-      speaker.setBuffer(buffer)
+    speaker.setBuffer(buffer)
       speaker.setLoop(true)
-      speaker.setVolume(0.6)
-      speaker.play()
+      speaker.play() // volymen ägs av onFrame – sätts varje frame efter avstånd
     }
     if (buffers[file]) start(buffers[file])
     else audioLoader.load(file, (buffer) => { buffers[file] = buffer; start(buffer) })
@@ -5748,6 +6005,16 @@ const speaker = new THREE.Audio(audioListener)
     const offset = s === 0 ? -0.4 * 0.34 : stationOffsets[s - 1]
     needle.position.x = dialX + offset
     tuningKnob.rotation.z -= Math.PI / 3
+  }
+
+  // ── Moment 2b: radion spökstartar – East erbjuder, main knyter ──
+  // Vägrar om spelaren redan satt på den själv (station ≠ 0):
+  // spökeriet finns bara på en tyst radio. setStation ger spåret gratis:
+  // visaren flyttad, ratten vriden – någon har SUTTIT här och rattat.
+  room.userData.hauntRadio = () => {
+    if (radio.userData.station !== 0) return
+    if (sprak.buffer) sprak.play()
+    setTimeout(() => radio.userData.setStation(3), 900) // Hisskanalen föds ur spraket
   }
 
   // närbildsläget, uttryckt i radions LOKALA koordinater:
@@ -6060,6 +6327,7 @@ export function createNorthRoom(audioListener) {
       cctvAwakened = true // spelas EN gång – skräck tål inte repris
       setTimeout(powerOnCctv, 2500) // spelaren hinner kliva in i rummet
       room.userData.onTechDoorOpened?.() // main.js kan haka regi på ögonblicket
+      if (mirrorScare === 'armed') mirrorScare = 'done' // spegelns fönster stängs – eskalationen går bara framåt
     }
   }
 
@@ -6325,7 +6593,7 @@ const camera = new THREE.PerspectiveCamera(
 )
 
 // spelarens "öron" – allt positionsljud i världen relaterar till denna.
-// Måste skapas före rooms-listan, som skickar in den i östra rummet.
+// Måste skapas före rooms-listan, som skickar in den i rummen som behöver den.
 const audioListener = new THREE.AudioListener()
 camera.add(audioListener)
 
@@ -6381,7 +6649,7 @@ const rooms = [
   [createNorthRoom(audioListener),   0, -14],
   [createSouthRoom(),   0,  14],
   [createEastRoom(audioListener), 14, 0],
-  [createWestRoom(),  -14,   0],
+  [createWestRoom(audioListener),  -14,   0],
   [createCenterRoom(),  0,   0],
   [createCorridor(audioListener),    0, 0],
 ]
@@ -6414,10 +6682,46 @@ northRoom.userData.onTechDoorOpened = () => {
   // 20 s och plingar 14 s senare – när spelaren just börjat andas ut.
   setTimeout(() => eastRoom.userData.startBrew?.(), 20000)
 }
-// CCTV-sekvensens slut armerar korridorskymten – samma mönster som ovan:
-// North ropar, korridoren erbjuder, main.js knyter. (Index 5 = corridor!)
+// CCTV-sekvensens slut armerar korridorskymten OCH väcker korridor-
+// kameran (Moment 4) – samma mönster som ovan: North ropar, korridoren
+// erbjuder, main.js knyter. (Index 5 = corridor!)
 const corridorRing = rooms[5][0]
-northRoom.userData.onCctvDone = () => corridorRing.userData.armGlimpse?.()
+northRoom.userData.onCctvDone = () => {
+  corridorRing.userData.armGlimpse?.() // skymten armeras...
+  corridorRing.userData.awakenCamera?.() // ...och kameran slutar låtsas sova (Moment 4)
+}
+// Skymtens slut förvandlar West: korridoren ropar, West erbjuder,
+// main knyter. (Index 3 = west – samma sköra indexvarning som ovan.)
+const westRoom = rooms[3][0]
+corridorRing.userData.onGlimpseDone = () => westRoom.userData.onFigureVisit?.()
+// Vattnet av → fem sekunder tystnad → radion sprakar igång i köket tvärs
+// över huset. West ropar, East erbjuder, main knyter – och äger TIDEN,
+// precis som med brygden.
+westRoom.userData.onWaterOff = () => {
+  setTimeout(() => eastRoom.userData.hauntRadio?.(), 5000)
+}
+
+// spelaren
+const player = new Player()
+player.position.set(3.5, 0, -17)
+player.rotation.y = 50
+scene.add(player)
+
+// ── DEV-GENVÄG: ?beat=west i URL:en hoppar rakt till duschscenen ──
+// Ställer spelaren i västra benet och kör regi-ingången vid första
+// tangenttrycket (gestvakten: ljud får inte spelas före en gest, och
+// dusch-bufferten hinner ladda). Ingen kodflagga = inget att återställa.
+if (new URLSearchParams(location.search).get('beat') === 'west') {
+  player.position.set(-9, 0, 0)
+  window.addEventListener('keydown', () => westRoom.userData.onFigureVisit?.(), { once: true })
+}
+// ?beat=radio: kör vattnet-av-ropet direkt – 5 s senare spökstartar radion.
+// Spelaren står kvar vid vanliga starten: perfekt lyssningsavstånd till köket.
+if (new URLSearchParams(location.search).get('beat') === 'radio') {
+  window.addEventListener('keydown', () => westRoom.userData.onWaterOff?.(), { once: true })
+}
+
+
 
 // allt som spelaren kan interagera med
 const interactables = []
@@ -6432,12 +6736,6 @@ scene.add(ambientLight)
 const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
 directionalLight.position.set(5, 10, 7)
 scene.add(directionalLight)
-
-// spelaren
-const player = new Player()
-player.position.set(3.5, 0, -17)
-player.rotation.y = 50
-scene.add(player)
 
 // ── debug-HUD: spelarens position ──
 const hud = document.createElement('div')
@@ -6493,7 +6791,7 @@ function updateAim() {
     // strålen träffar en mesh djupt i gruppen – vandra upp till roten
     let obj = hits[0].object
     while (obj && !interactables.includes(obj)) obj = obj.parent
-    aimed = obj
+    aimed = (obj && !obj.userData.disabled) ? obj : null // vilande objekt syns inte för siktet
   }
 
   // 2) närhetsfallback: missar strålen, ta närmaste objektet framför spelaren
@@ -6504,6 +6802,7 @@ function updateAim() {
 
     let best = NEAR_RANGE
     for (const obj of interactables) {
+      if (obj.userData.disabled) continue // vilande – väcks av regi
       obj.getWorldPosition(objWorldPos)
       toObj.subVectors(objWorldPos, player.position)
       toObj.y = 0                     // jämför i golvplanet
@@ -6596,10 +6895,9 @@ function animate() {
   requestAnimationFrame(animate)
 
   const delta = clock.getDelta()
-player.update(delta, (focusMode || player.userData.frozen) ? noKeys : keys, playerColliders)
+  player.update(delta, (focusMode || player.userData.frozen) ? noKeys : keys, playerColliders)
 
-
-for (const hook of frameHooks) hook(player, delta, cutscene)
+  for (const hook of frameHooks) hook(player, delta, cutscene)
 
   hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
                 + `z: ${player.position.z.toFixed(2)}\n`

@@ -243,6 +243,7 @@ export function createWestRoom(audioListener) {
       setTimeout(() => { waterGroup.visible = false }, 350) // strålen hinner falla klart medan ljudet rampar
     }
     shower.userData.disabled = true // kranen somnar om – engångsgest
+    room.userData.onWaterOff?.() // West ropar: vattnet är av – main hakar regi här
   }
 
   // toalett och handfat med spegel längs södra väggen
@@ -260,6 +261,71 @@ export function createWestRoom(audioListener) {
   bathMirror.position.set(-1.2, 1.55, 7.84)
   bathMirror.rotation.y = Math.PI
   room.add(bathMirror)
+
+  // ── imman: kondensfilm 2 mm framför spegelglaset ──
+  // OMVÄND scribble: vi målar inte skrift, vi RADERAR dis (destination-out).
+  // I hålen speglar Reflectorn sig – blanka fingerdrag i matt film.
+  const FOG_TEXT = 'DU SÅG MIG' // ratt: budskapet
+  const fogCanvas = document.createElement('canvas')
+  fogCanvas.width = 384  // samma proportion som glaset (0.6 × 0.8)
+  fogCanvas.height = 512
+  const fctx = fogCanvas.getContext('2d')
+
+  // grundslöjan + ojämnhet (kondens är aldrig jämn)
+  fctx.fillStyle = 'rgba(214, 223, 227, 0.6)'
+  fctx.fillRect(0, 0, 384, 512)
+  for (let i = 0; i < 120; i++) {
+    fctx.fillStyle = `rgba(255, 255, 255, ${0.02 + Math.random() * 0.05})`
+    fctx.beginPath()
+    fctx.arc(Math.random() * 384, Math.random() * 512, 8 + Math.random() * 30, 0, Math.PI * 2)
+    fctx.fill()
+  }
+
+  // härifrån RADERAR allt vi ritar
+  fctx.globalCompositeOperation = 'destination-out'
+
+  // rinnspår: kondensen har börjat rinna – vingliga klara strimmor
+  for (let i = 0; i < 7; i++) {
+    let x = Math.random() * 384
+    const y0 = Math.random() * 180
+    fctx.strokeStyle = 'rgba(0, 0, 0, 0.8)'
+    fctx.lineWidth = 2 + Math.random() * 2
+    fctx.beginPath()
+    fctx.moveTo(x, y0)
+    for (let y = y0; y < y0 + 120 + Math.random() * 160; y += 14) {
+      x += (Math.random() - 0.5) * 6
+      fctx.lineTo(x, y)
+    }
+    fctx.stroke()
+  }
+
+  // skriften: fingerdrag = hål. Scribble-grenens darr, per tecken.
+  // Alpha 0.92, inte 1.0 – fingret lämnar en hinna kvar.
+  fctx.font = 'bold 58px sans-serif'
+  fctx.textBaseline = 'middle'
+  let totalW = 0
+  for (const ch of FOG_TEXT) totalW += fctx.measureText(ch).width + 4
+  let penX = (384 - totalW) / 2
+  for (const ch of FOG_TEXT) {
+    const w = fctx.measureText(ch).width
+    fctx.save()
+    fctx.translate(penX + w / 2, 210 + (Math.random() - 0.5) * 10)
+    fctx.rotate((Math.random() - 0.5) * 0.14)
+    fctx.fillStyle = 'rgba(0, 0, 0, 0.92)'
+    fctx.fillText(ch, -w / 2, 0)
+    fctx.restore()
+    penX += w + 4
+  }
+  fctx.globalCompositeOperation = 'source-over' // städa efter sig
+
+  const mirrorFog = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.6, 0.8),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fogCanvas), transparent: true, depthWrite: false })
+  )
+  mirrorFog.position.z = 0.024 // 2 mm framför reflectorn (post-it-konventionen)
+  mirrorFog.renderOrder = 2
+  mirrorFog.visible = false // dis finns bara efter besöket
+  bathMirror.add(mirrorFog)
 
   // planta inne i badrummet – de trivs i fukten
   const plant = createPlant()
@@ -284,11 +350,12 @@ export function createWestRoom(audioListener) {
   // (någon stängde inte efter sig) och duschen som står och rinner.
   // Fördröjningen på ljuset: figuren försvinner in – ett par steg – och
   // ljuset dör. Brytaren sitter ju precis innanför öppningen; DEN släckte.
-  room.userData.onFigureVisit = () => {
+room.userData.onFigureVisit = () => {
     setTimeout(() => setLampsOn(false), 1200)
     bathDoor.userData.setAjar(-0.45) // snäpper direkt – dörren är utom synhåll
     if (showerSound.buffer) showerSound.play() // vattnet står redan på när spelaren kommer
     waterGroup.visible = true // ...och syns
+    mirrorFog.visible = true // ...och spegeln är immig – med besked
     shower.userData.disabled = false // kranen väcks
   }
 
