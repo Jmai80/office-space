@@ -162,6 +162,10 @@ export function createWestRoom(audioListener) {
   // Laddas vid start, spelas först vid regi (onFigureVisit). Kranen är en
   // VILANDE interactable (userData.disabled) tills vattnet rinner.
   const showerSound = new THREE.PositionalAudio(audioListener)
+  // HRTF (default) interpolerar öronfilter per frame → sprakar vid rörelse
+  // (radions gamla åkomma – som då "botades" med att slopa positionalitet).
+  // equalpower: enkel panorering, behåller riktning + avstånd, artefaktfri.
+  showerSound.panner.panningModel = 'equalpower'
   showerSound.position.set(0, 1.9, 0) // vid huvudet, inte i golvbrunnen
   new THREE.AudioLoader().load('/audio/dusch.wav', (buffer) => {
     showerSound.setBuffer(buffer)
