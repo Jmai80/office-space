@@ -73,7 +73,7 @@ scene.add(floorplan)
 // rummen – var och en byggd kring sin egen mitt, placerad på sin plats i världen
 const rooms = [
   [createNorthRoom(audioListener),   0, -14],
-  [createSouthRoom(),   0,  14],
+  [createSouthRoom(audioListener),   0,  14],
   [createEastRoom(audioListener), 14, 0],
   [createWestRoom(audioListener),  -14,   0],
   [createCenterRoom(),  0,   0],
@@ -119,12 +119,17 @@ northRoom.userData.onCctvDone = () => {
 // Skymtens slut förvandlar West: korridoren ropar, West erbjuder,
 // main knyter. (Index 3 = west – samma sköra indexvarning som ovan.)
 const westRoom = rooms[3][0]
+const southRoom = rooms[1][0] // (Index 1 = south – samma sköra indexvarning som ovan.)
 corridorRing.userData.onGlimpseDone = () => westRoom.userData.onFigureVisit?.()
 // Vattnet av → fem sekunder tystnad → radion sprakar igång i köket tvärs
 // över huset. West ropar, East erbjuder, main knyter – och äger TIDEN,
 // precis som med brygden.
 westRoom.userData.onWaterOff = () => {
   setTimeout(() => eastRoom.userData.hauntRadio?.(), 5000)
+  // ...och i samma stund vänder sig mötet i South mot dörren.
+  // Spelaren står vid kranen i West – utom synhåll – och radion
+  // drar strax spelaren österut, förbi Souths ingång på vägen.
+  southRoom.userData.turnChairs?.()
 }
 
 // spelaren
@@ -145,6 +150,15 @@ if (new URLSearchParams(location.search).get('beat') === 'west') {
 // Spelaren står kvar vid vanliga starten: perfekt lyssningsavstånd till köket.
 if (new URLSearchParams(location.search).get('beat') === 'radio') {
   window.addEventListener('keydown', () => westRoom.userData.onWaterOff?.(), { once: true })
+}
+// ?beat=meeting: stolarna vänds vid första tangenttrycket medan spelaren
+// står i korridoren utanför Souths dörr – kliv in och se. OBS billiga-
+// varv-varningen: genvägen kör turnChairs direkt, inte vattenkedjan –
+// kör riktiga kedjan (?beat=west → kran → radio → South) efter main-ändringar.
+if (new URLSearchParams(location.search).get('beat') === 'meeting') {
+  player.position.set(0, 0, 7)
+  player.rotation.y = Math.PI // vänd mot Souths öppning (+z)
+  window.addEventListener('keydown', () => southRoom.userData.turnChairs?.(), { once: true })
 }
 
 

@@ -65,10 +65,38 @@ export function createLurker({ height = 2.2 } = {}) {
   eyes.position.set(0, shoulderY + 0.15 * s, 0.075 * s)
   lurker.add(eyes)
 
+  // ── munnen: ett leende som inte ska kunna finnas ──
+  // Ansiktet har inga drag – det är dess regel. Munnen bryter TVÅ regler
+  // på en gång: gestaltens första anletsdrag, och dess enda färg.
+  // Djupröda läppar med våt glans – inte signalrött, ur clownfällan –
+  // kring en rad vassa tänder i ögonens gråvita. Dold som default.
+  const lipMat = new THREE.MeshStandardMaterial({
+    color: 0x9c1626, emissive: 0x5a0a12, emissiveIntensity: 1.0,
+    roughness: 0.3, // våt glans – läppar, inte målarfärg
+  })
+  const mouth = new THREE.Group()
+  const lips = new THREE.Mesh(
+    new THREE.TorusGeometry(0.038 * s, 0.007 * s, 8, 16, Math.PI), lipMat)
+  lips.rotation.z = Math.PI // halvbågen vänds till ett U – mungiporna uppåt
+  mouth.add(lips)
+  // tänderna: hänger från mungipslinjen ner i gapet, spetsarna nedåt.
+  // Delar ögonens material – när leendet tänds glöder de som blicken.
+  // Mellan tandspetsar och underläpp: en strimma av gestaltens svärta.
+  for (let i = 0; i < 6; i++) {
+    const tooth = new THREE.Mesh(
+      new THREE.ConeGeometry(0.0052 * s, 0.016 * s, 6), eyeMat)
+    tooth.rotation.x = Math.PI // spetsen nedåt
+    tooth.position.set((-0.026 + (i / 5) * 0.052) * s, -0.007 * s, 0.002 * s)
+    mouth.add(tooth)
+  }
+  mouth.position.set(0, shoulderY + 0.115 * s, 0.084 * s)
+  mouth.visible = false
+  lurker.add(mouth)
+
   // ingen castShadow – en skugga från något som "inte finns" avslöjar
   // den för tidigt, och skuggor kräver ändå ljus den aldrig ska stå i
-
-  lurker.userData = { eyes, eyeMat } // regi: eyeMat.emissiveIntensity = 0/0.5/1.6
+lurker.userData = { eyes, eyeMat, mouth } // regi: eyeMat.emissiveIntensity = 0/0.5/1.6, mouth.visible = leendet
+  
   return lurker
 }
 
