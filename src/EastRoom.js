@@ -54,7 +54,7 @@ export function createEastRoom(audioListener) {
   const { hotplate, led, coffee } = coffeeMaker.userData
   const BREW_TIME = 14 // sekunder
   const brew = { state: 'idle', start: 0 }
-  const playPling = createOneShotSound(coffeeMaker, audioListener, '/audio/pling.mp3')
+  const playPling = createOneShotSound(coffeeMaker, audioListener, 'audio/pling.mp3')
 
   coffeeMaker.userData.label = 'Kaffebryggare'
   coffeeMaker.userData.onInteract = () => {
@@ -446,9 +446,9 @@ export function createEastRoom(audioListener) {
  // ── radions interaktion: cykla Av → Jazz → Klassiskt → Hiss → Av ──
   const stations = [
     { name: 'Av', file: null },
-    { name: 'Jazz FM', file: '/audio/jazz.mp3' },
-    { name: 'Klassiskt', file: '/audio/classic.mp3' },
-    { name: 'Hisskanalen', file: '/audio/hissmusik.mp3' },
+    { name: 'Jazz FM', file: 'audio/jazz.mp3' },
+    { name: 'Klassiskt', file: 'audio/classic.mp3' },
+    { name: 'Hisskanalen', file: 'audio/hissmusik.mp3' },
   ]
 
 // Manuell avståndsvolym (slägga 2.0): webbläsarens panner stegar sina
@@ -461,7 +461,7 @@ export function createEastRoom(audioListener) {
 
   // spraket: radions födsloljud – förladdat (synkkritiskt)
   const sprak = new THREE.Audio(audioListener)
-  new THREE.AudioLoader().load('/audio/radiosprak.wav', (b) => {
+  new THREE.AudioLoader().load('audio/radiosprak.wav', (b) => {
     sprak.setBuffer(b)
   })
   radio.add(sprak)

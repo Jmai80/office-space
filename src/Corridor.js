@@ -50,7 +50,7 @@ export function createCorridor(audioListener) {
   let glimpseStart = 0
   // hasandet: förladdas som buildup.wav – synkkritiskt ljud får inte vänta på nätet
   const hasSound = new THREE.Audio(audioListener)
-  new THREE.AudioLoader().load('/audio/hasande.wav', (b) => {
+  new THREE.AudioLoader().load('audio/hasande.wav', (b) => {
     hasSound.setBuffer(b)
     hasSound.setVolume(0.7)
   })

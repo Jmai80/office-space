@@ -971,7 +971,7 @@ export function createKeypad({ color = 0x3a3a40 } = {}) {
 //   'stand' – fot, BÄNKOBJEKT (ställs ovanpå möbler, origo i botten)
 //   'wall'  – platt VÄGGOBJEKT (origo i baksidan, växer ut i +z)
 //   'arm'   – ledad arm, VÄGGOBJEKT (övervakningsmonitor-stil)
-// video: '/video/klipp.mp4' ger rörlig bild (VideoTexture).
+// video: 'video/klipp.mp4' ger rörlig bild (VideoTexture).
 // feed (utan video): 'bars' = testbild, 'cctv' = övervakningsbild
 // med REALTIDSKLOCKA och blinkande REC (väggklockans teknik, i textur).
 // ─────────────────────────────────────────────────────────────
@@ -1351,7 +1351,7 @@ export function createOneShotSound(object, listener, url, volume = 0.7) {
 // bor numera i createOneShotSound; detta är bara wiring.
 // ─────────────────────────────────────────────────────────────
 export function addWaterCoolerSound(cooler, listener) {
-  const play = createOneShotSound(cooler, listener, '/audio/drink.mp3', 0.6)
+  const play = createOneShotSound(cooler, listener, 'audio/drink.mp3', 0.6)
   cooler.userData.label = 'Drick vatten'
   cooler.userData.onInteract = play
 }

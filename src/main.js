@@ -27,7 +27,7 @@ camera.add(audioListener)
 // Global THREE.Audio (inte positionell) – tonen ÄR rummet, den kommer
 // inte från en punkt. Loopar sömlöst; volymen är vår framtida duckningsratt.
 const ambience = new THREE.Audio(audioListener)
-new THREE.AudioLoader().load('/audio/kontorston.wav', (buffer) => {
+new THREE.AudioLoader().load('audio/kontorston.wav', (buffer) => {
   ambience.setBuffer(buffer)
   ambience.setLoop(true)
   ambience.setVolume(0.35)

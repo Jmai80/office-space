@@ -7,7 +7,7 @@ import { createPlant } from './Plant.js'
 import { createBoard, deStijlFace, modernFace, whiteboardFace } from './Board.js'
 import { createGlassWall } from './GlassWall.js'
 import { createPrinter, createServerRack, createWallClock, createKeypad, createWaterCooler, addWaterCoolerSound } from './Appliance.js'
-import { createBookshelf } from './Bookshelf.js'
+import { createBookshelf } from './BookShelf.js'
 import { createLaptop } from './Laptop.js'
 import { createOfficeChair } from './OfficeChair.js'
 import { createRug } from './Rug.js'
@@ -19,7 +19,7 @@ import { createWallScribble,
         createPostIt } from './Spretigheter.js'
 import { createMug } from './DrinkingVessel.js'
 import { createScreen } from './Appliance.js'
-import { createWastebasket } from './Wastebasket.js'
+import { createWastebasket } from './WasteBasket.js'
 import { createLurker } from './Lurker.js'
 
 
@@ -209,7 +209,7 @@ export function createNorthRoom(audioListener) {
 
   // ── CCTV:ns ljudspår: knasterloop + fasvakt för pollningen i onFrame ──
   const statics = new THREE.Audio(audioListener)
-  new THREE.AudioLoader().load('/audio/knaster.wav', (b) => {
+  new THREE.AudioLoader().load('audio/knaster.wav', (b) => {
     statics.setBuffer(b)
     statics.setLoop(true)
   })
@@ -441,7 +441,7 @@ export function createNorthRoom(audioListener) {
   // ljudet FÖRLADDAS vid bygget – en synkkritisk scen får inte
   // vänta på nätet (därav inte lazy-hjälparen createOneShotSound)
   const buildup = new THREE.Audio(audioListener)
-  new THREE.AudioLoader().load('/audio/buildup.wav', (b) => {
+  new THREE.AudioLoader().load('audio/buildup.wav', (b) => {
     buildup.setBuffer(b)
     buildup.setVolume(0.9)
   })

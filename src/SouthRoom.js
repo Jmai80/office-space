@@ -162,7 +162,7 @@ export function createSouthRoom(audioListener) {
   // inte trickrepris. Förladdas (synkkritiskt); uppskruvad playbackRate
   // ger "snabbt" gratis utan ny fil.
   const exitSound = new THREE.Audio(audioListener)
-  new THREE.AudioLoader().load('/audio/hasande.wav', (b) => {
+  new THREE.AudioLoader().load('audio/hasande.wav', (b) => {
     exitSound.setBuffer(b)
     exitSound.setVolume(0.75)
     exitSound.setPlaybackRate(1.35)

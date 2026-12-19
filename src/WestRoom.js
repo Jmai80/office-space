@@ -167,7 +167,7 @@ export function createWestRoom(audioListener) {
   // equalpower: enkel panorering, behåller riktning + avstånd, artefaktfri.
   showerSound.panner.panningModel = 'equalpower'
   showerSound.position.set(0, 1.9, 0) // vid huvudet, inte i golvbrunnen
-  new THREE.AudioLoader().load('/audio/dusch.wav', (buffer) => {
+  new THREE.AudioLoader().load('audio/dusch.wav', (buffer) => {
     showerSound.setBuffer(buffer)
     showerSound.setLoop(true)
     showerSound.setRefDistance(1.2)   // nära = fullt
