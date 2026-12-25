@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { marbleMat as makeMarble, stoneMat, woodMat } from './grafik/Ytor.js'
+import { softBox } from './grafik/Geo.js'
 
 // ─────────────────────────────────────────────────────────────
 // Marmorbyst på sockel – porträttbyst i världens naivistiska
@@ -78,21 +80,21 @@ function makePedestal({
     if (type === 'wood') { finalColor = 0x5c4033; roughness = 0.6 }
     else { finalColor = 0x6e7478; roughness = 0.9 }
   }
-  const mat = new THREE.MeshStandardMaterial({ color: finalColor, roughness })
+  const mat = type === 'wood' ? woodMat(finalColor, { roughness }) : stoneMat(finalColor)
 
   const plinthH = height * 0.14
   const capH = height * 0.10
   const shaftH = height - plinthH - capH
 
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(width * 1.25, plinthH, depth * 1.25), mat)
+  const plinth = new THREE.Mesh(softBox(width * 1.25, plinthH, depth * 1.25), mat)
   plinth.position.y = plinthH / 2
   group.add(plinth)
 
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(width, shaftH, depth), mat)
+  const shaft = new THREE.Mesh(softBox(width, shaftH, depth), mat)
   shaft.position.y = plinthH + shaftH / 2
   group.add(shaft)
 
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(width * 1.18, capH, depth * 1.18), mat)
+  const cap = new THREE.Mesh(softBox(width * 1.18, capH, depth * 1.18), mat)
   cap.position.y = plinthH + shaftH + capH / 2
   group.add(cap)
 
@@ -129,34 +131,32 @@ export function createStatue({
   statue.add(pedestal)
   const baseY = pedestal.userData.surfaceY
 
-  const marbleMat = new THREE.MeshStandardMaterial({
-    color: marbleColor, roughness: 0.3, metalness: 0.05,
-  })
+  const marbleMat = makeMarble(marbleColor)
 
   // svarvad fot: övergången sockel → snitt
   const foot = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.048 * s, 0.068 * s, 0.05 * s, 14), marbleMat)
+    new THREE.CylinderGeometry(0.048 * s, 0.068 * s, 0.05 * s, 36), marbleMat)
   foot.position.y = baseY + 0.025 * s
   statue.add(foot)
 
   // SNITTET + bröstet: elliptisk cylinder som smalnar nedåt – den
   // plana undersidan och de inåtlutande sidorna ÄR trunkeringen
   const chest = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.085 * s, 0.052 * s, 0.09 * s, 18), marbleMat)
+    new THREE.CylinderGeometry(0.085 * s, 0.052 * s, 0.09 * s, 48), marbleMat)
   chest.scale.set(1.7, 1, 0.75)
   chest.position.y = baseY + 0.095 * s
   statue.add(chest)
 
   // axlarna: halvsfärisk kupol ovanpå snittet, samma ellips
   const shoulders = new THREE.Mesh(
-    new THREE.SphereGeometry(0.085 * s, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat)
+    new THREE.SphereGeometry(0.085 * s, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), marbleMat)
   shoulders.scale.set(1.7, 1.0, 0.75)
   shoulders.position.y = baseY + 0.14 * s
   statue.add(shoulders)
 
   // halsen: lutar knappt märkbart framåt – hållning, inte givakt
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.034 * s, 0.044 * s, 0.1 * s, 14), marbleMat)
+    new THREE.CylinderGeometry(0.034 * s, 0.044 * s, 0.1 * s, 36), marbleMat)
   neck.position.set(0, baseY + 0.21 * s, 0.008 * s)
   neck.rotation.x = 0.08
   statue.add(neck)
@@ -168,21 +168,21 @@ export function createStatue({
   statue.add(headGroup)
 
   // huvudet: äggform
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.065 * s, 18, 14), marbleMat)
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.065 * s, 36, 28), marbleMat)
   head.scale.set(1.0, 1.24, 1.05)
   head.position.y = 0.04 * s
   headGroup.add(head)
 
   // näsan: klassisk profil, lätt vinklad
   const nose = new THREE.Mesh(
-    new THREE.BoxGeometry(0.013 * s, 0.034 * s, 0.024 * s), marbleMat)
+    softBox(0.013 * s, 0.034 * s, 0.024 * s, 0.005 * s, 3), marbleMat)
   nose.position.set(0, 0.032 * s, 0.07 * s)
   nose.rotation.x = -0.12
   headGroup.add(nose)
 
   // öron: små tillplattade sfärer i näshöjd
   for (const sx of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.018 * s, 8, 8), marbleMat)
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.018 * s, 18, 14), marbleMat)
     ear.scale.set(0.45, 1, 0.7)
     ear.position.set(sx * 0.064 * s, 0.032 * s, 0.002 * s)
     headGroup.add(ear)
@@ -199,7 +199,7 @@ export function createStatue({
     { pos: [-0.056, 0.04, -0.018], scale: [0.4, 0.6, 0.5] },
   ]
   for (const cfg of hairNodes) {
-    const node = new THREE.Mesh(new THREE.SphereGeometry(0.045 * s, 8, 8), marbleMat)
+    const node = new THREE.Mesh(new THREE.SphereGeometry(0.045 * s, 20, 16), marbleMat)
     node.scale.set(...cfg.scale)
     node.position.set(cfg.pos[0] * s, cfg.pos[1] * s, cfg.pos[2] * s)
     headGroup.add(node)

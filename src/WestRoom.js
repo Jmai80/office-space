@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { setWestLights } from './grafik/Ljuskarta.js'
 import { createDesk } from './Desk.js'
 import { createLaptop } from './Laptop.js'
 import { createChair } from './Chair.js'
@@ -87,6 +88,7 @@ export function createWestRoom(audioListener) {
       lamp.userData.light.intensity = on ? onIntensity : 0
       lamp.userData.bulb.material.emissiveIntensity = on ? 1 : 0
     }
+    setWestLights(on ? 1 : 0) // takarmaturerna sitter på samma krets
     lightSwitch.userData.label = on ? 'Släck lamporna' : 'Tänd lamporna'
   }
   lightSwitch.userData.label = 'Släck lamporna' // startläge: på
@@ -257,7 +259,7 @@ export function createWestRoom(audioListener) {
   sink.rotation.y = Math.PI
   room.add(sink)
 
-  const bathMirror = createMirror(0.7, 0.9)
+  const bathMirror = createMirror({ width: 0.7, height: 0.9 })
   bathMirror.position.set(-1.2, 1.55, 7.84)
   bathMirror.rotation.y = Math.PI
   room.add(bathMirror)
@@ -301,10 +303,13 @@ export function createWestRoom(audioListener) {
 
   // skriften: fingerdrag = hål. Scribble-grenens darr, per tecken.
   // Alpha 0.92, inte 1.0 – fingret lämnar en hinna kvar.
-  fctx.font = 'bold 58px sans-serif'
   fctx.textBaseline = 'middle'
-  let totalW = 0
-  for (const ch of FOG_TEXT) totalW += fctx.measureText(ch).width + 4
+  let totalW = Infinity
+  for (let size = 58; totalW > 335; size--) { // krymp tills texten ryms på glaset
+    fctx.font = `bold ${size}px sans-serif`
+    totalW = 0
+    for (const ch of FOG_TEXT) totalW += fctx.measureText(ch).width + 4
+  }
   let penX = (384 - totalW) / 2
   for (const ch of FOG_TEXT) {
     const w = fctx.measureText(ch).width
@@ -320,7 +325,7 @@ export function createWestRoom(audioListener) {
 
   const mirrorFog = new THREE.Mesh(
     new THREE.PlaneGeometry(0.6, 0.8),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fogCanvas), transparent: true, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: 0x7d868a, map: new THREE.CanvasTexture(fogCanvas), transparent: true, depthWrite: false })
   )
   mirrorFog.position.z = 0.024 // 2 mm framför reflectorn (post-it-konventionen)
   mirrorFog.renderOrder = 2

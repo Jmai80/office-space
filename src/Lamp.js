@@ -1,8 +1,10 @@
 import * as THREE from 'three'
+import { metalMat, fabricMat } from './grafik/Ytor.js'
+import { softBox } from './grafik/Geo.js'
 
 export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } = {}) {
   const lamp = new THREE.Group()
-  const frameMat = new THREE.MeshStandardMaterial({ color })
+  const frameMat = metalMat(color, { metalness: 0.7 })
 
   const baseH  = 0.04
   const shadeH = 0.22
@@ -14,25 +16,29 @@ export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } =
   const stemTop     = bulbY
   const stemH       = stemTop - stemBottom
 
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, baseH, 16), frameMat)
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, baseH, 40), frameMat)
   base.position.y = baseH / 2
   lamp.add(base)
 
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, stemH, 16), frameMat)
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, stemH, 16), frameMat)
   stem.position.y = stemBottom + stemH / 2
   lamp.add(stem)
 
   const bulb = new THREE.Mesh(
     new THREE.SphereGeometry(bulbR, 16, 16),
-    new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffe0b0, emissiveIntensity: 1 })
+    new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: new THREE.Color(0xffd9a0).multiplyScalar(5), emissiveIntensity: 1 })
   )
   bulb.position.y = bulbY
   lamp.add(bulb)
 
   const shade = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.20, shadeH, 16, 1, true),
-    new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide })
+    new THREE.CylinderGeometry(0.11, 0.20, shadeH, 40, 1, true),
+    // tygskärm: ljuset lyser IGENOM väven, därför glöder den lite själv
+    fabricMat(0xb79a72, { side: THREE.DoubleSide, emissive: 0xffa95c })
   )
+  shade.onBeforeRender = () => { // släcks glödtråden slocknar skärmen
+    shade.material.emissiveIntensity = bulb.material.emissiveIntensity * 0.42
+  }
   shade.position.y = shadeBottom + shadeH / 2
   lamp.add(shade)
 
@@ -62,9 +68,9 @@ export function createLamp({ height = 1.75, color = 0x3b2a1a, intensity = 12 } =
 // ─────────────────────────────────────────────────────────────
 export function createWallLamp({ color = 0x2b2b30, intensity = 5 } = {}) {
   const lamp = new THREE.Group()
-  const metal = new THREE.MeshStandardMaterial({ color, metalness: 0.4, roughness: 0.4 })
+  const metal = metalMat(color)
 
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.02), metal)
+  const plate = new THREE.Mesh(softBox(0.1, 0.16, 0.02), metal)
   plate.position.z = 0.01
   lamp.add(plate)
 
@@ -75,16 +81,16 @@ export function createWallLamp({ color = 0x2b2b30, intensity = 5 } = {}) {
 
   // skärm: öppen kon (openEnded) med mynningen nedåt
   const shade = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.045, 0.08, 0.1, 14, 1, true),
+    new THREE.CylinderGeometry(0.045, 0.08, 0.1, 32, 1, true),
     new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide })
   )
   shade.position.set(0, -0.02, 0.17)
   lamp.add(shade)
 
   const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.028, 10, 10),
+    new THREE.SphereGeometry(0.028, 20, 16),
     new THREE.MeshStandardMaterial({
-      color: 0xfff6e0, emissive: 0xffe9b8, emissiveIntensity: 1.2 })
+      color: 0xfff6e0, emissive: new THREE.Color(0xffe0a8).multiplyScalar(5), emissiveIntensity: 1 })
   )
   bulb.position.set(0, -0.05, 0.17)
   lamp.add(bulb)

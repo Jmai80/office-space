@@ -8,3 +8,46 @@ html, body {
   height: 100%;
   overflow: hidden;
 }
+
+body { background: #0b0c0e; }
+canvas { display: block; }
+
+.hud, .prompt, .focus-menu, .toast {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  color: #e9e6dd;
+  background: rgba(14, 15, 16, 0.72);
+  border: 1px solid rgba(233, 230, 221, 0.13);
+  border-radius: 6px;
+  backdrop-filter: blur(10px);
+}
+.hud { top: 12px; left: 12px; padding: 6px 10px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+.hud[hidden] { display: none; }
+
+.prompt {
+  bottom: 11%; left: 50%; transform: translateX(-50%);
+  display: none; align-items: center; gap: 12px;
+  padding: 9px 18px 9px 10px;
+  font: 500 15px/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  white-space: nowrap;
+}
+.prompt kbd {
+  min-width: 26px; padding: 5px 0; text-align: center;
+  font: 700 13px/1 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color: #16171a; background: #e9e6dd; border-radius: 4px;
+  box-shadow: 0 2px 0 #8d8a80;
+}
+
+.focus-menu {
+  bottom: 11%; left: 50%; transform: translateX(-50%);
+  display: none; min-width: 260px; padding: 16px 26px; text-align: left;
+  font: 19px/1.7 ui-monospace, Menlo, Consolas, monospace;
+}
+
+.toast {
+  top: 16px; right: 16px; padding: 9px 16px;
+  font: 500 14px/1.2 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  opacity: 0; transition: opacity 0.25s;
+}
+.toast.on { opacity: 1; }

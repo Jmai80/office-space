@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { metalMat, porcelainMat, lacquerMat, glassMat as makeGlass, tileSurface } from './grafik/Ytor.js'
+import { softBox } from './grafik/Geo.js'
 
 function shadowify(group) {
   group.traverse((obj) => { if (obj.isMesh) obj.castShadow = true })
@@ -6,32 +8,19 @@ function shadowify(group) {
 }
 
 // ── delad hjälpare: kakelmaterial. Ritar MINSTA möjliga enhet
-//    (2×2 plattor i schack) och låter GPU:n upprepa den sömlöst. ──
+//    (2×2 plattor i schack, i Ytor.js) och låter GPU:n upprepa den. ──
 function tileMaterial({
   colorA = '#eceae4', colorB = '#d2d8da', grout = '#9aa0a2',
   repeatX = 1, repeatY = 1,
 } = {}) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 128
-  canvas.height = 128
-  const ctx = canvas.getContext('2d')
-  const t = 64
-  for (let r = 0; r < 2; r++) {
-    for (let c = 0; c < 2; c++) {
-      ctx.fillStyle = (r + c) % 2 === 0 ? colorA : colorB
-      ctx.fillRect(c * t, r * t, t, t)
-    }
+  // samma bilder för alla väggar; varje vägg får egna kopior av
+  // texturobjekten så att de kan upprepas olika många gånger
+  const set = {}
+  for (const [name, source] of Object.entries(tileSurface(colorA, colorB, grout))) {
+    set[name] = source.clone()
+    set[name].repeat.set(repeatX, repeatY)
   }
-  ctx.strokeStyle = grout
-  ctx.lineWidth = 3
-  for (let i = 0; i <= 2; i++) {
-    ctx.beginPath(); ctx.moveTo(i * t, 0); ctx.lineTo(i * t, 128); ctx.stroke()
-    ctx.beginPath(); ctx.moveTo(0, i * t); ctx.lineTo(128, i * t); ctx.stroke()
-  }
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(repeatX, repeatY)
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 })
+  return new THREE.MeshStandardMaterial({ ...set, roughness: 0.6, normalScale: new THREE.Vector2(0.5, 0.5) })
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -64,40 +53,40 @@ export function createTiledFloor({
 // ─────────────────────────────────────────────────────────────
 export function createToilet({ color = 0xf5f3ee } = {}) {
   const toilet = new THREE.Group()
-  const porcelain = new THREE.MeshStandardMaterial({ color, roughness: 0.15 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  const porcelain = porcelainMat(color)
+  const steel = metalMat(0xc4c7cc, { roughness: 0.28 })
 
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.3, 16), porcelain)
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.3, 40), porcelain)
   foot.scale.z = 1.2
   foot.position.y = 0.15
   toilet.add(foot)
 
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.16, 16), porcelain)
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.16, 40), porcelain)
   bowl.scale.z = 1.25
   bowl.position.y = 0.38
   toilet.add(bowl)
 
   // sitsring: torus – geometrin som föds som en ring
-  const seat = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.028, 12, 28), porcelain)
+  const seat = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.028, 18, 48), porcelain)
   seat.rotation.x = Math.PI / 2   // lägg ringen platt
   seat.scale.set(1, 1.25, 0.5)    // oval i djupled, tillplattad på höjden
   seat.position.y = 0.47
   toilet.add(seat)
 
   // uppfällt lock lutat mot tanken
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.03), porcelain)
+  const lid = new THREE.Mesh(softBox(0.36, 0.42, 0.03, 0.014, 4), porcelain)
   lid.position.set(0, 0.66, -0.14)
   lid.rotation.x = -0.18
   toilet.add(lid)
 
   // tank med lock och spolknapp
-  const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.16), porcelain)
+  const tank = new THREE.Mesh(softBox(0.42, 0.42, 0.16, 0.03, 5), porcelain)
   tank.position.set(0, 0.62, -0.26)
   toilet.add(tank)
-  const tankLid = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.03, 0.18), porcelain)
+  const tankLid = new THREE.Mesh(softBox(0.44, 0.03, 0.18), porcelain)
   tankLid.position.set(0, 0.845, -0.26)
   toilet.add(tankLid)
-  const flush = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.04), steel)
+  const flush = new THREE.Mesh(softBox(0.06, 0.012, 0.04), steel)
   flush.position.set(0.12, 0.865, -0.26)
   toilet.add(flush)
 
@@ -123,10 +112,8 @@ export function createToilet({ color = 0xf5f3ee } = {}) {
 // ─────────────────────────────────────────────────────────────
 export function createSink({ color = 0xf5f3ee } = {}) {
   const sink = new THREE.Group()
-  const porcelain = new THREE.MeshStandardMaterial({
-    color, roughness: 0.15, side: THREE.DoubleSide, // skålens INSIDA ska synas
-  })
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  const porcelain = porcelainMat(color, { side: THREE.DoubleSide }) // skålens INSIDA ska synas
+  const steel = metalMat(0xc4c7cc, { roughness: 0.28 })
 
   const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.62, 12), porcelain)
   pedestal.position.y = 0.31
@@ -141,7 +128,7 @@ export function createSink({ color = 0xf5f3ee } = {}) {
     new THREE.Vector2(0.24, 0.14),  // rundad kant som viker ut...
     new THREE.Vector2(0.25, 0.12),  // ...och ner
   ]
-  const basin = new THREE.Mesh(new THREE.LatheGeometry(basinProfile, 24), porcelain)
+  const basin = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(basinProfile).getPoints(28), 48), porcelain)
   basin.scale.z = 1.15
   basin.position.y = 0.68
   sink.add(basin)
@@ -205,15 +192,12 @@ export function createSink({ color = 0xf5f3ee } = {}) {
 // ─────────────────────────────────────────────────────────────
 export function createShower({ width = 0.95, height = 2.05 } = {}) {
   const shower = new THREE.Group()
-  const white = new THREE.MeshStandardMaterial({ color: 0xf5f3ee, roughness: 0.2 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0xcfe8f0, transparent: true, opacity: 0.16, roughness: 0.05,
-    depthWrite: false, side: THREE.DoubleSide,
-  })
+  const white = porcelainMat(0xf5f3ee)
+  const steel = metalMat(0xc4c7cc, { roughness: 0.28 })
+  const glassMat = makeGlass()
 
   // duschkar med golvbrunn
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, width), white)
+  const tray = new THREE.Mesh(softBox(width, 0.08, width), white)
   tray.position.y = 0.04
   shower.add(tray)
   const drain = new THREE.Mesh(
@@ -286,19 +270,19 @@ export function createKitchenette({
   width = 2.4, color = 0xeceae5, counterColor = 0x44494f, upperCabinets = true,
 } = {}) {
   const kitchen = new THREE.Group()
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const bodyMat = lacquerMat(color)
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.7 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  const steel = metalMat(0xc4c7cc, { roughness: 0.28 })
 
   // indragen sockel + stomme + bänkskiva som skjuter ut
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.1, 0.52), darkMat)
+  const plinth = new THREE.Mesh(softBox(width - 0.08, 0.1, 0.52), darkMat)
   plinth.position.set(0, 0.05, -0.02)
   kitchen.add(plinth)
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, 0.75, 0.6), bodyMat)
+  const body = new THREE.Mesh(softBox(width, 0.75, 0.6), bodyMat)
   body.position.y = 0.475
   kitchen.add(body)
   const counter = new THREE.Mesh(
-    new THREE.BoxGeometry(width + 0.04, 0.04, 0.64),
+    softBox(width + 0.04, 0.04, 0.64),
     new THREE.MeshStandardMaterial({ color: counterColor, roughness: 0.3 })
   )
   counter.position.set(0, 0.87, 0.01)
@@ -318,7 +302,7 @@ export function createKitchenette({
     const upperH = 0.7
     const upperD = 0.35
     const upperY = 1.45 // underkant
-    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(width, upperH, upperD), bodyMat)
+    const upperBody = new THREE.Mesh(softBox(width, upperH, upperD), bodyMat)
     upperBody.position.set(0, upperY + upperH / 2, -0.3 + upperD / 2)
     kitchen.add(upperBody)
 
@@ -326,17 +310,17 @@ export function createKitchenette({
     const uDoorW = width / m - 0.02
     for (let i = 0; i < m; i++) {
       const x = -width / 2 + (i + 0.5) * (width / m)
-      const door = new THREE.Mesh(new THREE.BoxGeometry(uDoorW, upperH - 0.04, 0.02), bodyMat)
+      const door = new THREE.Mesh(softBox(uDoorW, upperH - 0.04, 0.02), bodyMat)
       door.position.set(x, upperY + upperH / 2, -0.3 + upperD + 0.011)
       kitchen.add(door)
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.013, 0.013), steel)
+      const handle = new THREE.Mesh(softBox(0.1, 0.013, 0.013), steel)
       handle.position.set(x, upperY + 0.07, -0.3 + upperD + 0.028)
       kitchen.add(handle)
     }
 
     // ljuslist under skåpen – lyser upp bänkytan (kuliss, inte riktigt ljus)
     const stripLight = new THREE.Mesh(
-      new THREE.BoxGeometry(width * 0.9, 0.01, 0.02),
+      softBox(width * 0.9, 0.01, 0.02),
       new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d0, emissiveIntensity: 1.2 })
     )
     stripLight.position.set(0, upperY - 0.005, -0.3 + upperD - 0.05)
@@ -350,9 +334,9 @@ export function createKitchenette({
     const x = -width / 2 + (i + 0.5) * (width / n)
     const isFridge = i === n - 1
     const door = new THREE.Mesh(
-      new THREE.BoxGeometry(doorW, 0.62, 0.02),
+      softBox(doorW, 0.62, 0.02),
       isFridge
-        ? new THREE.MeshStandardMaterial({ color: 0xf0f2f4, roughness: 0.35 })
+        ? lacquerMat(0xf0f2f4, { roughness: 0.35 })
         : bodyMat
     )
     door.position.set(x, 0.47, 0.311)
@@ -360,8 +344,8 @@ export function createKitchenette({
 
     const handle = new THREE.Mesh(
       isFridge
-        ? new THREE.BoxGeometry(0.02, 0.4, 0.02)
-        : new THREE.BoxGeometry(0.14, 0.015, 0.015),
+        ? softBox(0.02, 0.4, 0.02)
+        : softBox(0.14, 0.015, 0.015),
       steel
     )
     handle.position.set(
@@ -445,14 +429,14 @@ export function createTiledWall({
 // ─────────────────────────────────────────────────────────────
 export function createFridge({ width = 0.75, depth = 0.7, height = 1.9, color = 0xf0f2f4 } = {}) {
   const fridge = new THREE.Group()
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  const bodyMat = lacquerMat(color, { roughness: 0.35 })
+  const steel = metalMat(0xc4c7cc, { roughness: 0.28 })
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.7 })
 
   // stomme på fötter
   const footH = 0.05
   const bodyH = height - footH
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, bodyH, depth), bodyMat)
+  const body = new THREE.Mesh(softBox(width, bodyH, depth), bodyMat)
   body.position.y = footH + bodyH / 2
   fridge.add(body)
 
@@ -470,12 +454,12 @@ export function createFridge({ width = 0.75, depth = 0.7, height = 1.9, color = 
   const freezerDoorH = bodyH - fridgeDoorH - gap
 
   const fridgeDoor = new THREE.Mesh(
-    new THREE.BoxGeometry(width - 0.02, fridgeDoorH, 0.03), bodyMat)
+    softBox(width - 0.02, fridgeDoorH, 0.03), bodyMat)
   fridgeDoor.position.set(0, footH + freezerDoorH + gap + fridgeDoorH / 2, frontZ + 0.015)
   fridge.add(fridgeDoor)
 
   const freezerDoor = new THREE.Mesh(
-    new THREE.BoxGeometry(width - 0.02, freezerDoorH, 0.03), bodyMat)
+    softBox(width - 0.02, freezerDoorH, 0.03), bodyMat)
   freezerDoor.position.set(0, footH + freezerDoorH / 2, frontZ + 0.015)
   fridge.add(freezerDoor)
 
@@ -504,11 +488,11 @@ export function createFridge({ width = 0.75, depth = 0.7, height = 1.9, color = 
   fridge.add(freezerHandle)
 
   // vatten/is-dispenser: mörk nisch med glödande display (kulisstricket)
-  const niche = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.015), darkMat)
+  const niche = new THREE.Mesh(softBox(0.2, 0.28, 0.015), darkMat)
   niche.position.set(0.1, footH + freezerDoorH + gap + fridgeDoorH * 0.55, frontZ + 0.032)
   fridge.add(niche)
   const dispDisplay = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.03, 0.005),
+    softBox(0.14, 0.03, 0.005),
     new THREE.MeshStandardMaterial({ color: 0x0e2a3a, emissive: 0x4fc3f7, emissiveIntensity: 0.8 })
   )
   dispDisplay.position.set(0.1, footH + freezerDoorH + gap + fridgeDoorH * 0.55 + 0.1, frontZ + 0.042)
@@ -542,11 +526,11 @@ export function createFridge({ width = 0.75, depth = 0.7, height = 1.9, color = 
 // ─────────────────────────────────────────────────────────────
 export function createBathShelf({ width = 0.6 } = {}) {
   const shelf = new THREE.Group()
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  const steel = metalMat(0xc4c7cc, { roughness: 0.28 })
 
   // glashylla (frostad, tjock kant)
   const plate = new THREE.Mesh(
-    new THREE.BoxGeometry(width, 0.012, 0.16),
+    softBox(width, 0.012, 0.16),
     new THREE.MeshStandardMaterial({
       color: 0xd8ecec, transparent: true, opacity: 0.5, roughness: 0.1,
     })
@@ -556,7 +540,7 @@ export function createBathShelf({ width = 0.6 } = {}) {
 
   // två konsoler
   for (const dx of [-1, 1]) {
-    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), steel)
+    const bracket = new THREE.Mesh(softBox(0.02, 0.03, 0.14), steel)
     bracket.position.set(dx * (width / 2 - 0.06), -0.02, 0.07)
     shelf.add(bracket)
   }
@@ -578,7 +562,7 @@ export function createBathShelf({ width = 0.6 } = {}) {
       const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.03, 8), steel)
       neck.position.y = 0.145
       b.add(neck)
-      const spout = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.012), steel)
+      const spout = new THREE.Mesh(softBox(0.035, 0.012, 0.012), steel)
       spout.position.set(0.012, 0.162, 0)
       b.add(spout)
     } else if (type === 'tall') {

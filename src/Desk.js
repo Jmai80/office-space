@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { woodMat, metalMat } from './grafik/Ytor.js'
+import { softBox } from './grafik/Geo.js'
 import { createScreen } from './Appliance.js'
 import { createKeyboard, createMouse } from './Peripherals.js'
 
@@ -12,18 +14,18 @@ export function createDesk({
   monitor = true,
 } = {}) {
   const desk = new THREE.Group()
-  const wood  = new THREE.MeshStandardMaterial({ color, roughness: 0.65 })
-  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, metalness: 0.4, roughness: 0.5 })
+  const wood  = woodMat(color, { roughness: 0.6 })
+  const metal = metalMat(0x5a5b5f)
 
   const topH = 0.05
   const legH = height - topH // skivans ovansida = legH + topH = height
 
-  const top = new THREE.Mesh(new THREE.BoxGeometry(width, topH, depth), wood)
+  const top = new THREE.Mesh(softBox(width, topH, depth), wood)
   top.position.y = legH + topH / 2
   top.castShadow = true
   desk.add(top)
 
-  const legGeo = new THREE.BoxGeometry(0.06, legH, 0.06)
+  const legGeo = softBox(0.06, legH, 0.06)
   const inset = 0.08
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
@@ -55,5 +57,11 @@ export function createDesk({
     desk.add(mouse)
   }
 
+  // sarg under skivan: utan den står benen i tomma luften
+  const rail = new THREE.Mesh(softBox(width - 0.2, 0.05, 0.02), metal)
+  rail.position.set(0, legH - 0.03, -depth / 2 + inset)
+  desk.add(rail)
+
+  desk.traverse((o) => { if (o.isMesh) o.receiveShadow = true })
   return desk
 }

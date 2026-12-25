@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { lacquerMat, metalMat } from './grafik/Ytor.js'
+import { softBox } from './grafik/Geo.js'
 
 function wcSignMaterial() {
   const canvas = document.createElement('canvas')
@@ -37,13 +39,22 @@ export function createDoor({
   const hinge = new THREE.Group()
   door.add(hinge)
 
-  const leafMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(width, height, thickness), leafMat)
+  const leafMat = lacquerMat(color, { clearcoat: 0.3 })
+  const leaf = new THREE.Mesh(softBox(width, height, thickness), leafMat)
   leaf.position.set(width / 2, height / 2, 0)
   hinge.add(leaf)
 
-  const steel = new THREE.MeshStandardMaterial({
-    color: 0xb9bcc2, metalness: 0.6, roughness: 0.3 })
+  // speglar: två infällda fält per sida, ramade av en tunn list
+  for (const dz of [1, -1]) for (const [y, h] of [[0.52, 0.72], [1.45, 0.86]]) {
+    const w = width * 0.62, z = dz * (thickness / 2)
+    for (const [bw, bh, bx, by] of [[w, 0.014, 0, h / 2], [w, 0.014, 0, -h / 2], [0.014, h, w / 2, 0], [0.014, h, -w / 2, 0]]) {
+      const bead = new THREE.Mesh(softBox(bw, bh, 0.01, 0.004, 1), leafMat)
+      bead.position.set(width / 2 + bx, y + by, z)
+      hinge.add(bead)
+    }
+  }
+
+  const steel = metalMat(0xc4c7cc, { roughness: 0.3 })
   for (const dz of [1, -1]) { // handtag på båda sidor
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8), steel)
     handle.rotation.z = Math.PI / 2

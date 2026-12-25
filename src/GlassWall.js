@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { glassMat as makeGlass, metalMat } from './grafik/Ytor.js'
+import { softBox } from './grafik/Geo.js'
 
 // Glasvägg/partition. Byggs längs sin lokala X-axel, centrerad i
 // origo, golvet vid y=0. Rotera vid placering om den ska löpa annan väg.
@@ -14,19 +16,9 @@ export function createGlassWall({
 } = {}) {
   const wall = new THREE.Group()
 
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: frameColor, metalness: 0.3, roughness: 0.6,
-  })
+  const frameMat = metalMat(frameColor)
 
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0xaad4e5,
-    transparent: true,
-    opacity: 0.22,
-    roughness: 0.05,
-    metalness: 0,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  })
+  const glassMat = makeGlass()
 
   const t     = 0.06   // ramens djup (z-tjocklek)
   const railH = 0.06   // höjd på golv-/taklist
@@ -36,12 +28,12 @@ export function createGlassWall({
   const halfD = doorWidth / 2
 
   const addBox = (w, h, x, y) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), frameMat)
+    const m = new THREE.Mesh(softBox(w, h, t), frameMat)
     m.position.set(x, y, 0)
     wall.add(m)
   }
   const addGlass = (w, h, x, y) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), glassMat)
+    const m = new THREE.Mesh(softBox(w, h, 0.012), glassMat)
     m.position.set(x, y, 0)
     wall.add(m)
   }
@@ -82,7 +74,7 @@ export function createGlassWall({
     wall.add(hinge)
 
     const leafW = doorWidth - postW
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH - 0.04, 0.02), glassMat)
+    const leaf = new THREE.Mesh(softBox(leafW, doorH - 0.04, 0.02), glassMat)
     leaf.position.set(leafW / 2, (doorH - 0.04) / 2, 0)
     hinge.add(leaf)
 
@@ -91,6 +83,12 @@ export function createGlassWall({
     )
     handle.position.set(leafW - 0.08, doorH / 2, 0.04)
     hinge.add(handle)
+    // gångjärnsbeslag upptill och nedtill håller glaset
+    for (const y of [0.05, doorH - 0.09]) {
+      const rail = new THREE.Mesh(softBox(leafW, 0.07, 0.03), frameMat)
+      rail.position.set(leafW / 2, y, 0)
+      hinge.add(rail)
+    }
 
     // ── interaktion: Door.js-mönstret rakt av ──
     // Kontraktet sitter på HINGEN, inte väggen: rummet registrerar

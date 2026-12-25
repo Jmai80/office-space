@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { woodMat, metalMat } from './grafik/Ytor.js'
+import { softBox } from './grafik/Geo.js'
 
 // Blueprint för ett sidoskåp / byrå.
 // Allt styrs av parametrar → ett nytt skåp är bara ett anrop med andra värden.
@@ -13,24 +15,24 @@ export function createCabinet({
   // kroppen i vald färg, luckorna en aning ljusare, ben/handtag i mörk accent
   const bodyColor  = new THREE.Color(color)
   const frontColor = bodyColor.clone().multiplyScalar(1.15) // ljusare nyans av samma färg
-  const bodyMat   = new THREE.MeshStandardMaterial({ color: bodyColor })
-  const frontMat  = new THREE.MeshStandardMaterial({ color: frontColor })
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b })
+  const bodyMat   = woodMat(bodyColor)
+  const frontMat  = woodMat(frontColor)
+  const accentMat = metalMat(0x3a3a3c)
 
   const legH  = 0.1                          // korta ben
   const bodyH = Math.max(height - legH, 0.1) // resten är skåpkroppen
 
   // skåpkroppen
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, bodyH, depth), bodyMat)
+  const body = new THREE.Mesh(softBox(width, bodyH, depth), bodyMat)
   body.position.y = legH + bodyH / 2
   cabinet.add(body)
 
   // lådfronter: ungefär en per 0,5 m bredd, minst en
   const frontCount = Math.max(1, Math.round(width / 0.5))
-  const gap    = 0.03
+  const gap    = 0.014
   const frontW = (width - gap * (frontCount + 1)) / frontCount
   const frontH = bodyH - gap * 2
-  const frontGeo = new THREE.BoxGeometry(frontW, frontH, 0.02)
+  const frontGeo = softBox(frontW, frontH, 0.02)
 
   for (let i = 0; i < frontCount; i++) {
     const cx = -width / 2 + gap + frontW / 2 + i * (frontW + gap)
@@ -40,7 +42,7 @@ export function createCabinet({
     cabinet.add(front)
 
     const handle = new THREE.Mesh(
-      new THREE.BoxGeometry(frontW * 0.35, 0.02, 0.02),
+      softBox(frontW * 0.35, 0.02, 0.02),
       accentMat
     )
     handle.position.set(cx, legH + bodyH * 0.7, depth / 2 + 0.03)
@@ -48,7 +50,7 @@ export function createCabinet({
   }
 
   // fyra ben
-  const legGeo = new THREE.BoxGeometry(0.06, legH, 0.06)
+  const legGeo = softBox(0.06, legH, 0.06)
   const inset = 0.05
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
@@ -58,5 +60,6 @@ export function createCabinet({
     }
   }
 
+  cabinet.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true })
   return cabinet
 }

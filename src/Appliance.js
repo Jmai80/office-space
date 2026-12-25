@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { softBox, sharp } from './grafik/Geo.js'
+import { woodMat, metalMat, lacquerMat, glassMat as makeGlass, fabricMat } from './grafik/Ytor.js'
 
 // ── delad hjälpare ──
 function shadowify(group) {
@@ -14,7 +16,7 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
   const cooler = new THREE.Group()
   const s = height / 1.1 // skalfaktor: designen är ritad för höjden 1.1
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color })
+  const bodyMat = lacquerMat(color)
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.7 })
   const bottleMat = new THREE.MeshStandardMaterial({
     color: 0xbfe0ee, transparent: true, opacity: 0.4, roughness: 0.1,
@@ -28,7 +30,7 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
   // ── kroppen ──
   const bodyH = height * 0.62
   const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16 * s, 0.18 * s, bodyH, 16),
+    new THREE.CylinderGeometry(0.16 * s, 0.18 * s, bodyH, 40),
     bodyMat
   )
   body.position.y = bodyH / 2
@@ -52,7 +54,7 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
     new THREE.Vector2(0.08 * s, 0.44 * s),
     new THREE.Vector2(0.00 * s, 0.46 * s),
   ]
-  const bottle = new THREE.Mesh(new THREE.LatheGeometry(profile, 24), bottleMat)
+  const bottle = new THREE.Mesh(new THREE.LatheGeometry(new THREE.CatmullRomCurve3(profile.map((p) => new THREE.Vector3(p.x, p.y, 0)), false, 'catmullrom', 0.3).getPoints(60).map((p) => new THREE.Vector2(Math.max(0, p.x), p.y)), 40), bottleMat)
   bottle.position.y = bodyH - 0.02 * s
   bottle.renderOrder = 1 // rita glaset sist, som yttersta lager
   cooler.add(bottle)
@@ -81,7 +83,7 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
 
   // ── mörk frontpanel – bakgrund som ger kranarna kontrast ──
   const panel = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18 * s, 0.16 * s, 0.03 * s),
+    softBox(0.18 * s, 0.16 * s, 0.03 * s),
     darkMat
   )
   panel.position.set(0, bodyH * 0.55, 0.165 * s)
@@ -100,7 +102,7 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
     tap.add(pipe)
     // spak/paddel ovanpå – det är den här färgklicken som syns
     const paddle = new THREE.Mesh(
-      new THREE.BoxGeometry(0.028 * s, 0.035 * s, 0.018 * s),
+      softBox(0.028 * s, 0.035 * s, 0.018 * s),
       new THREE.MeshStandardMaterial({ color: paddleColor, roughness: 0.4 })
     )
     paddle.position.set(0, 0.028 * s, 0.03 * s)
@@ -134,7 +136,7 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
   // ── ventilationsspringor på baksidan – närhålls-detalj i en loop ──
   for (let i = 0; i < 4; i++) {
     const vent = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12 * s, 0.008 * s, 0.01 * s),
+      softBox(0.12 * s, 0.008 * s, 0.01 * s),
       darkMat
     )
     vent.position.set(0, bodyH * 0.12 + i * 0.03 * s, -0.172 * s)
@@ -152,23 +154,23 @@ export function createWaterCooler({ height = 1.1, color = 0xe8e9eb } = {}) {
 export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color = 0xd8d5ce } = {}) {
   const printer = new THREE.Group()
 
-  const bodyMat  = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const bodyMat  = lacquerMat(color, { roughness: 0.5 })
   const darkMat  = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.7 })
   const paperMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.9 })
 
   // ── kropp i två våningar: bred bas + smalare topp = skrivarsiluetten ──
   const baseH = height * 0.55
-  const base = new THREE.Mesh(new THREE.BoxGeometry(width, baseH, depth), bodyMat)
+  const base = new THREE.Mesh(softBox(width, baseH, depth), bodyMat)
   base.position.y = baseH / 2
   printer.add(base)
 
   const topH = height * 0.38
-  const top = new THREE.Mesh(new THREE.BoxGeometry(width * 0.9, topH, depth * 0.8), bodyMat)
+  const top = new THREE.Mesh(softBox(width * 0.9, topH, depth * 0.8), bodyMat)
   top.position.set(0, baseH + topH / 2, -depth * 0.06)
   printer.add(top)
 
   // skarvlinje = "scannerlocket" (billigaste detaljen i hela bygget)
-  const seam = new THREE.Mesh(new THREE.BoxGeometry(width * 0.9, 0.006, depth * 0.8), darkMat)
+  const seam = new THREE.Mesh(softBox(width * 0.9, 0.006, depth * 0.8), darkMat)
   seam.position.set(0, baseH + topH - 0.02, -depth * 0.06)
   printer.add(seam)
 
@@ -176,28 +178,28 @@ export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color 
 
   // ── utskriftstråg: mörk öppning + utstickande tråg med pappersbunt ──
   const slot = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.7, 0.035, 0.01),
+    softBox(width * 0.7, 0.035, 0.01),
     new THREE.MeshStandardMaterial({ color: 0x0e0e10 })
   )
   slot.position.set(0, baseH - 0.05, frontZ + 0.005)
   printer.add(slot)
 
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(width * 0.6, 0.012, 0.16), darkMat)
+  const tray = new THREE.Mesh(softBox(width * 0.6, 0.012, 0.16), darkMat)
   tray.position.set(0, baseH - 0.075, frontZ + 0.08)
   printer.add(tray)
 
   const paperStack = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.42, 0.008, 0.14), paperMat)
+    softBox(width * 0.42, 0.008, 0.14), paperMat)
   paperStack.position.set(0, baseH - 0.062, frontZ + 0.085)
   paperStack.rotation.y = 0.04 // buntar ligger aldrig perfekt rakt
   printer.add(paperStack)
 
   // ── inmatningsficka bak: lutat stöd + papper som sticker upp ──
   const feed = new THREE.Group()
-  const support = new THREE.Mesh(new THREE.BoxGeometry(width * 0.55, 0.16, 0.012), darkMat)
+  const support = new THREE.Mesh(softBox(width * 0.55, 0.16, 0.012), darkMat)
   support.position.y = 0.08
   feed.add(support)
-  const feedPaper = new THREE.Mesh(new THREE.BoxGeometry(width * 0.44, 0.15, 0.002), paperMat)
+  const feedPaper = new THREE.Mesh(softBox(width * 0.44, 0.15, 0.002), paperMat)
   feedPaper.position.set(0, 0.1, 0.008)
   feed.add(feedPaper)
   feed.position.set(0, baseH + topH * 0.8, -depth * 0.42)
@@ -209,7 +211,7 @@ export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color 
     const canvas = document.createElement('canvas')
     canvas.width = 128
     canvas.height = 32
-    const ctx = canvas.getContext('2d')
+    const ctx = sharp(canvas)
     ctx.fillStyle = '#d8d5ce'
     ctx.fillRect(0, 0, 128, 32)
     ctx.font = 'bold 17px sans-serif'
@@ -225,10 +227,10 @@ export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color 
 
   // ── kontrollpanel: lutad platta med display, knappar och två lampor ──
   const panel = new THREE.Group()
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(width * 0.34, 0.015, 0.11), darkMat)
+  const plate = new THREE.Mesh(softBox(width * 0.34, 0.015, 0.11), darkMat)
   panel.add(plate)
   const display = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.2, 0.004, 0.045),
+    softBox(width * 0.2, 0.004, 0.045),
     new THREE.MeshStandardMaterial({ color: 0x14331e, emissive: 0x35c96a, emissiveIntensity: 0.6 })
   )
   display.position.set(-0.02, 0.01, -0.02)
@@ -275,18 +277,15 @@ export function createPrinter({ width = 0.5, depth = 0.45, height = 0.35, color 
 export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, color = 0xb02c2c, label = 'SNACKS' } = {}) {
   const machine = new THREE.Group()
 
-  const bodyMat   = new THREE.MeshStandardMaterial({ color, roughness: 0.45 })
+  const bodyMat   = lacquerMat(color, { roughness: 0.45 })
   const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.7 })
   const cavityMat = new THREE.MeshStandardMaterial({ color: 0x101013, roughness: 0.95 })
-  const glassMat  = new THREE.MeshStandardMaterial({
-    color: 0xcfe8f0, transparent: true, opacity: 0.18, roughness: 0.05,
-    depthWrite: false, side: THREE.DoubleSide,
-  })
+  const glassMat  = makeGlass(0xcfe8f0)
 
   // ── stomme på fötter ──
   const footH = 0.04
   const bodyH = height - footH
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, bodyH, depth), bodyMat)
+  const body = new THREE.Mesh(softBox(width, bodyH, depth), bodyMat)
   body.position.y = footH + bodyH / 2
   machine.add(body)
 
@@ -303,7 +302,7 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
     const canvas = document.createElement('canvas')
     canvas.width = 256
     canvas.height = 64
-    const ctx = canvas.getContext('2d')
+    const ctx = sharp(canvas)
     ctx.fillStyle = '#15151a'
     ctx.fillRect(0, 0, 256, 64)
     ctx.font = 'bold 42px sans-serif'
@@ -316,7 +315,7 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
       map: tex, emissive: 0xffffff, emissiveIntensity: 0.7, emissiveMap: tex,
     })
   }
-  const signFrame = new THREE.Mesh(new THREE.BoxGeometry(width * 0.92, 0.2, 0.015), darkMat)
+  const signFrame = new THREE.Mesh(softBox(width * 0.92, 0.2, 0.015), darkMat)
   signFrame.position.set(0, footH + bodyH - 0.14, frontZ + 0.004)
   machine.add(signFrame)
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.88, 0.16), signMaterial())
@@ -330,7 +329,7 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
   const winY = footH + bodyH * 0.60
 
   // 1. mörk hålighet längst bak – bakgrunden som får färgerna att lysa
-  const cavity = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.01), cavityMat)
+  const cavity = new THREE.Mesh(softBox(winW, winH, 0.01), cavityMat)
   cavity.position.set(winX, winY, frontZ + 0.005)
   machine.add(cavity)
 
@@ -342,13 +341,13 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
   for (let r = 0; r < rows; r++) {
     const shelfY = winY - winH / 2 + r * rowH
 
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(winW * 0.96, 0.012, 0.05), darkMat)
+    const shelf = new THREE.Mesh(softBox(winW * 0.96, 0.012, 0.05), darkMat)
     shelf.position.set(winX, shelfY + 0.006, frontZ + 0.03)
     machine.add(shelf)
 
     // LED-list i "taket" på varje rad – det som säljer "upplyst" på håll
     const strip = new THREE.Mesh(
-      new THREE.BoxGeometry(winW * 0.9, 0.008, 0.008),
+      softBox(winW * 0.9, 0.008, 0.008),
       new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 1.4 })
     )
     strip.position.set(winX, shelfY + rowH - 0.02, frontZ + 0.045)
@@ -365,7 +364,7 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
       const isCan = Math.random() < 0.35
       const product = isCan
         ? new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, pH, 10), pMat)
-        : new THREE.Mesh(new THREE.BoxGeometry(0.07, pH, 0.05), pMat)
+        : new THREE.Mesh(softBox(0.07, pH, 0.05), pMat)
       product.position.set(
         winX - winW / 2 + (c + 0.5) * (winW / cols),
         shelfY + 0.012 + pH / 2,
@@ -384,7 +383,7 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
     [ft, winH, -winW / 2 - ft / 2, 0],
     [ft, winH,  winW / 2 + ft / 2, 0],
   ]) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), darkMat)
+    const bar = new THREE.Mesh(softBox(w, h, 0.02), darkMat)
     bar.position.set(winX + dx, winY + dy, frontZ + 0.05)
     machine.add(bar)
   }
@@ -397,19 +396,19 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
   // ── betalpanel till höger: display, kortläsare, knappsats, myntinkast ──
   const payX = width * 0.32
   const payZ = frontZ + 0.022
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(width * 0.24, height * 0.34, 0.02), darkMat)
+  const panel = new THREE.Mesh(softBox(width * 0.24, height * 0.34, 0.02), darkMat)
   panel.position.set(payX, footH + bodyH * 0.62, frontZ + 0.01)
   machine.add(panel)
 
   const display = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.16, 0.05, 0.006),
+    softBox(width * 0.16, 0.05, 0.006),
     new THREE.MeshStandardMaterial({ color: 0x143318, emissive: 0x2ecc71, emissiveIntensity: 0.9 })
   )
   display.position.set(payX, footH + bodyH * 0.74, payZ)
   machine.add(display)
 
   const cardSlot = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.12, 0.012, 0.008),
+    softBox(width * 0.12, 0.012, 0.008),
     new THREE.MeshStandardMaterial({ color: 0x000000 })
   )
   cardSlot.position.set(payX, footH + bodyH * 0.68, payZ)
@@ -418,7 +417,7 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
   const keyMat = new THREE.MeshStandardMaterial({ color: 0xd8d8dc, roughness: 0.4 })
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
-      const key = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.008), keyMat)
+      const key = new THREE.Mesh(softBox(0.02, 0.02, 0.008), keyMat)
       key.position.set(payX + (c - 1) * 0.032, footH + bodyH * 0.61 - r * 0.032, payZ)
       machine.add(key)
     }
@@ -433,18 +432,18 @@ export function createVendingMachine({ width = 0.9, depth = 0.7, height = 1.9, c
   coinPlate.position.set(payX, footH + bodyH * 0.48, payZ)
   machine.add(coinPlate)
   const coinSlot = new THREE.Mesh(
-    new THREE.BoxGeometry(0.005, 0.022, 0.006),
+    softBox(0.005, 0.022, 0.006),
     new THREE.MeshStandardMaterial({ color: 0x000000 })
   )
   coinSlot.position.set(payX, footH + bodyH * 0.48, payZ + 0.005)
   machine.add(coinSlot)
 
   // ── utmatningslucka nertill ──
-  const flap = new THREE.Mesh(new THREE.BoxGeometry(width * 0.55, height * 0.12, 0.015), darkMat)
+  const flap = new THREE.Mesh(softBox(width * 0.55, height * 0.12, 0.015), darkMat)
   flap.position.set(winX, footH + bodyH * 0.16, frontZ + 0.008)
   machine.add(flap)
   const flapHandle = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.4, 0.02, 0.01),
+    softBox(width * 0.4, 0.02, 0.01),
     new THREE.MeshStandardMaterial({ color: 0x8a8a90, metalness: 0.4, roughness: 0.4 })
   )
   flapHandle.position.set(winX, footH + bodyH * 0.21, frontZ + 0.018)
@@ -468,7 +467,7 @@ export function createServerRack({ width = 0.6, depth = 0.6, height = 1.8 } = {}
   // ── stomme – står på fötter, därav lyftet ──
   const footH = 0.04
   const bodyH = height - footH
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, bodyH, depth), frameMat)
+  const body = new THREE.Mesh(softBox(width, bodyH, depth), frameMat)
   body.position.y = footH + bodyH / 2
   rack.add(body)
 
@@ -493,20 +492,20 @@ export function createServerRack({ width = 0.6, depth = 0.6, height = 1.8 } = {}
     if (y + unitH > areaTop) break
 
     // frontpanel som sticker ut en aning ur stommen
-    const unit = new THREE.Mesh(new THREE.BoxGeometry(unitW, unitH, 0.02), unitMat)
+    const unit = new THREE.Mesh(softBox(unitW, unitH, 0.02), unitMat)
     unit.position.set(0, y + unitH / 2, frontZ + 0.01)
     rack.add(unit)
 
     // "rack-öron" – fästen längst ut på varje enhet
     for (const sx of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.02, unitH * 0.7, 0.014), ventMat)
+      const ear = new THREE.Mesh(softBox(0.02, unitH * 0.7, 0.014), ventMat)
       ear.position.set(sx * (unitW / 2 - 0.025), y + unitH / 2, frontZ + 0.021)
       rack.add(ear)
     }
 
     // ventilationsgaller på enhetens vänstra del
     const vent = new THREE.Mesh(
-      new THREE.BoxGeometry(unitW * 0.42, unitH * 0.55, 0.006),
+      softBox(unitW * 0.42, unitH * 0.55, 0.006),
       ventMat
     )
     vent.position.set(-unitW * 0.2, y + unitH / 2, frontZ + 0.024)
@@ -520,7 +519,7 @@ export function createServerRack({ width = 0.6, depth = 0.6, height = 1.8 } = {}
       const mat = new THREE.MeshStandardMaterial({
         color: c, emissive: c, emissiveIntensity: 1.3,
       })
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.008), mat)
+      const led = new THREE.Mesh(softBox(0.018, 0.018, 0.008), mat)
       led.position.set(unitW * 0.1 + i * 0.045, y + unitH / 2, frontZ + 0.025)
       rack.add(led)
 
@@ -541,7 +540,7 @@ export function createServerRack({ width = 0.6, depth = 0.6, height = 1.8 } = {}
   // ── ventilationsspringor på sidorna ──
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
-      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.008, depth * 0.6), ventMat)
+      const slot = new THREE.Mesh(softBox(0.01, 0.008, depth * 0.6), ventMat)
       slot.position.set(sx * (width / 2 + 0.002), height * 0.55 + i * 0.03, 0)
       rack.add(slot)
     }
@@ -570,15 +569,15 @@ export function createRadio({ width = 0.5, color = 0x6b4426 } = {}) {
   const height = 0.3 * s
   const depth = 0.18 * s
 
-  const woodMat  = new THREE.MeshStandardMaterial({ color, roughness: 0.35 })
+  const cabinetMat = woodMat(color, { roughness: 0.4 })
   const creamMat = new THREE.MeshStandardMaterial({ color: 0xd9c9a3, roughness: 0.55 })
-  const clothMat = new THREE.MeshStandardMaterial({ color: 0x30261c, roughness: 0.95 })
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb08d3e, roughness: 0.3, metalness: 0.6 })
+  const clothMat = fabricMat(0x4a3a2a)
+  const brassMat = metalMat(0xc9a44c, { roughness: 0.3 })
 
   // ── kabinettet, stående på små fötter ──
   const footH = 0.02 * s
   const bodyH = height - footH
-  const body = new THREE.Mesh(new THREE.BoxGeometry(width, bodyH, depth), woodMat)
+  const body = new THREE.Mesh(softBox(width, bodyH, depth), cabinetMat)
   body.position.y = footH + bodyH / 2
   radio.add(body)
 
@@ -592,20 +591,20 @@ export function createRadio({ width = 0.5, color = 0x6b4426 } = {}) {
   // ── krämfärgad frontpanel som ger fasaden djup ──
   const frontZ = depth / 2
   const face = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.92, bodyH * 0.82, 0.012 * s), creamMat)
+    softBox(width * 0.92, bodyH * 0.82, 0.012 * s), creamMat)
   face.position.set(0, footH + bodyH / 2, frontZ + 0.006 * s)
   radio.add(face)
 
   // ── högtalarparti till vänster: mörkt tyg bakom träribbor ──
   const spkX = -width * 0.22
   const cloth = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.38, bodyH * 0.6, 0.006 * s), clothMat)
+    softBox(width * 0.38, bodyH * 0.6, 0.006 * s), clothMat)
   cloth.position.set(spkX, footH + bodyH / 2, frontZ + 0.013 * s)
   radio.add(cloth)
 
   for (let i = 0; i < 5; i++) {
     const slat = new THREE.Mesh(
-      new THREE.BoxGeometry(0.016 * s, bodyH * 0.6, 0.008 * s), woodMat)
+      softBox(0.016 * s, bodyH * 0.6, 0.008 * s), cabinetMat)
     slat.position.set(spkX - width * 0.152 + i * width * 0.076,
       footH + bodyH / 2, frontZ + 0.016 * s)
     radio.add(slat)
@@ -616,7 +615,7 @@ export function createRadio({ width = 0.5, color = 0x6b4426 } = {}) {
     const canvas = document.createElement('canvas')
     canvas.width = 256
     canvas.height = 96
-    const ctx = canvas.getContext('2d')
+    const ctx = sharp(canvas)
     ctx.fillStyle = '#f3e6c2'
     ctx.fillRect(0, 0, 256, 96)
     ctx.strokeStyle = '#3a2f22'
@@ -652,13 +651,13 @@ export function createRadio({ width = 0.5, color = 0x6b4426 } = {}) {
   radio.add(dial)
 
   const dialFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(dialW + 0.02 * s, dialH + 0.02 * s, 0.006 * s), brassMat)
+    softBox(dialW + 0.02 * s, dialH + 0.02 * s, 0.006 * s), brassMat)
   dialFrame.position.set(dialX, dialY, frontZ + 0.01 * s)
   radio.add(dialFrame)
 
   // ── visaren: EGEN mesh, inte målad – den ska flyttas vid stationsbyte ──
   const needle = new THREE.Mesh(
-    new THREE.BoxGeometry(0.004 * s, dialH * 0.9, 0.003 * s),
+    softBox(0.004 * s, dialH * 0.9, 0.003 * s),
     new THREE.MeshStandardMaterial({ color: 0xc0392b })
   )
   const stationOffsets = [-dialW * 0.32, dialW * 0.05, dialW * 0.36]
@@ -673,7 +672,7 @@ export function createRadio({ width = 0.5, color = 0x6b4426 } = {}) {
     disc.rotation.x = Math.PI / 2 // fäll cylindern så den pekar ut ur fronten
     knob.add(disc)
     const marker = new THREE.Mesh( // liten urtagslinje – gör rotation SYNLIG
-      new THREE.BoxGeometry(0.004 * s, 0.018 * s, 0.004 * s),
+      softBox(0.004 * s, 0.018 * s, 0.004 * s),
       new THREE.MeshStandardMaterial({ color: 0x2b2118 }))
     marker.position.set(0, 0.007 * s, 0.011 * s)
     knob.add(marker)
@@ -724,8 +723,8 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   const depth = 0.26 * s
   const height = 0.38 * s
 
-  const bodyMat  = new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x9a9aa0, metalness: 0.6, roughness: 0.3 })
+  const bodyMat  = lacquerMat(color, { roughness: 0.4 })
+  const steelMat = metalMat(0xb0b0b6)
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0xd8ecf2, transparent: true, opacity: 0.25, roughness: 0.05,
     side: THREE.DoubleSide, depthWrite: false,
@@ -733,7 +732,7 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   const coffeeMat = new THREE.MeshStandardMaterial({ color: 0x2f1a0d, roughness: 0.3 })
 
   // bottenplatta med varmhållningsplatta
-  const base = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05 * s, depth), bodyMat)
+  const base = new THREE.Mesh(softBox(width, 0.05 * s, depth), bodyMat)
   base.position.y = 0.025 * s
   maker.add(base)
 
@@ -748,12 +747,12 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
 
   // ryggpelare + bryggöverhäng
   const column = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height - 0.05 * s, 0.09 * s), bodyMat)
+    softBox(width, height - 0.05 * s, 0.09 * s), bodyMat)
   column.position.set(0, 0.05 * s + (height - 0.05 * s) / 2, -depth / 2 + 0.045 * s)
   maker.add(column)
 
   const head = new THREE.Mesh(
-    new THREE.BoxGeometry(width * 0.92, 0.09 * s, depth * 0.75), bodyMat)
+    softBox(width * 0.92, 0.09 * s, depth * 0.75), bodyMat)
   head.position.set(0, height - 0.045 * s, -depth * 0.1)
   maker.add(head)
 
@@ -784,7 +783,7 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   maker.add(lid)
 
   const handle = new THREE.Mesh(
-    new THREE.BoxGeometry(0.015 * s, 0.1 * s, 0.03 * s), bodyMat)
+    softBox(0.015 * s, 0.1 * s, 0.03 * s), bodyMat)
   handle.position.set(0.095 * s, 0.058 * s + 0.07 * s, depth * 0.14)
   maker.add(handle)
 
@@ -792,7 +791,7 @@ export function createCoffeeMaker({ width = 0.3, color = 0x2e2e33 } = {}) {
   function logoMaterial(text, bg, fg) {
     const canvas = document.createElement('canvas')
     canvas.width = 128; canvas.height = 32
-    const ctx = canvas.getContext('2d')
+    const ctx = sharp(canvas)
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 32)
     ctx.font = 'bold 16px sans-serif'
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
@@ -833,7 +832,7 @@ export function createWallClock({ radius = 0.22 } = {}) {
   // urtavla: canvas med streck och siffror
   const canvas = document.createElement('canvas')
   canvas.width = 256; canvas.height = 256
-  const ctx = canvas.getContext('2d')
+  const ctx = sharp(canvas)
   ctx.fillStyle = '#f2ecdd'
   ctx.beginPath(); ctx.arc(128, 128, 128, 0, Math.PI * 2); ctx.fill()
   ctx.strokeStyle = '#333'; ctx.fillStyle = '#333'
@@ -862,7 +861,7 @@ export function createWallClock({ radius = 0.22 } = {}) {
   function makeHand(len, w, color, z) {
     const pivot = new THREE.Group()
     const hand = new THREE.Mesh(
-      new THREE.BoxGeometry(w, len, 0.004),
+      softBox(w, len, 0.004),
       new THREE.MeshStandardMaterial({ color })
     )
     hand.position.y = len / 2 - w // sticker ut lite bakom centrum, som riktiga visare
@@ -904,15 +903,15 @@ export function createWallClock({ radius = 0.22 } = {}) {
 // ─────────────────────────────────────────────────────────────
 export function createLightSwitch({ color = 0xe6e3dc } = {}) {
   const sw = new THREE.Group()
-  const plateMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const plateMat = lacquerMat(color, { roughness: 0.5 })
 
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.13, 0.012), plateMat)
+  const plate = new THREE.Mesh(softBox(0.08, 0.13, 0.012), plateMat)
   plate.position.z = 0.006
   sw.add(plate)
 
   const hinge = new THREE.Group() // gångjärn i vippans mitt
   hinge.position.z = 0.012
-  const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.012), plateMat)
+  const rocker = new THREE.Mesh(softBox(0.05, 0.09, 0.012), plateMat)
   rocker.position.z = 0.006
   hinge.add(rocker)
   hinge.rotation.x = 0.12 // "på"-läge: överkanten intryckt
@@ -927,15 +926,15 @@ export function createLightSwitch({ color = 0xe6e3dc } = {}) {
 // ─────────────────────────────────────────────────────────────
 export function createKeypad({ color = 0x3a3a40 } = {}) {
   const pad = new THREE.Group()
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+  const bodyMat = lacquerMat(color, { roughness: 0.5 })
   const keyMat  = new THREE.MeshStandardMaterial({ color: 0xd8d8dc, roughness: 0.4 })
 
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.018), bodyMat)
+  const plate = new THREE.Mesh(softBox(0.09, 0.15, 0.018), bodyMat)
   plate.position.z = 0.009
   pad.add(plate)
 
   const display = new THREE.Mesh(
-    new THREE.BoxGeometry(0.06, 0.02, 0.004),
+    softBox(0.06, 0.02, 0.004),
     new THREE.MeshStandardMaterial({ color: 0x14331e, emissive: 0x35c96a, emissiveIntensity: 0.8 })
   )
   display.position.set(0, 0.05, 0.019)
@@ -956,7 +955,7 @@ export function createKeypad({ color = 0x3a3a40 } = {}) {
   // knappsats 3×4
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 3; c++) {
-      const key = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.006), keyMat)
+      const key = new THREE.Mesh(softBox(0.018, 0.014, 0.006), keyMat)
       key.position.set((c - 1) * 0.024, 0.028 - r * 0.021, 0.021)
       pad.add(key)
     }
@@ -984,10 +983,8 @@ export function createScreen({
 } = {}) {
   const screen = new THREE.Group()
   const h = width * 9 / 16 // 16:9
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
-  const armMat = new THREE.MeshStandardMaterial({
-    color: 0x8f939a, metalness: 0.5, roughness: 0.35, // LJUS metall – ska synas mot väggen
-  })
+  const bodyMat = lacquerMat(color, { roughness: 0.5 })
+  const armMat = metalMat(0xa4a8ae)
 
   // ── bildytan ──
   let faceMap
@@ -1007,7 +1004,7 @@ export function createScreen({
     const canvas = document.createElement('canvas')
     canvas.width = 256
     canvas.height = 144
-    const ctx = canvas.getContext('2d')
+    const ctx = sharp(canvas)
     const tex = new THREE.CanvasTexture(canvas)
 
     // Lurkern: regisseras UTIFRÅN via userData-kontraktet (som lås-dekoratorn –
@@ -1149,8 +1146,9 @@ export function createScreen({
         // ryckande ränder: rader klipps ut och skjuts i sidled (klassisk glitch)
         for (let i = 0; i < 5 * severity; i++) {
           const y = Math.floor(Math.random() * 140)
-          const band = ctx.getImageData(0, y, 256, 2 + Math.random() * 3)
-          ctx.putImageData(band, (Math.random() - 0.5) * 22 * severity, y)
+          // (getImageData räknar i riktiga pixlar – duken är 3× skarpare)
+          const band = ctx.getImageData(0, y * 3, 768, 6 + Math.random() * 9)
+          ctx.putImageData(band, (Math.random() - 0.5) * 66 * severity, y * 3)
         }
         // brusexplosion ovanpå
         ctx.fillStyle = `rgba(255,255,255,${0.04 + 0.08 * severity})`
@@ -1178,7 +1176,7 @@ export function createScreen({
     const canvas = document.createElement('canvas')
     canvas.width = 256
     canvas.height = 144
-    const ctx = canvas.getContext('2d')
+    const ctx = sharp(canvas)
     const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000',
                   '#c000c0', '#c00000', '#0000c0']
     const bw = 256 / bars.length
@@ -1195,7 +1193,7 @@ export function createScreen({
 
   // ── panelen: ram + bildyta + standby-LED ──
   const panel = new THREE.Group()
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(width, h, 0.035), bodyMat)
+  const bezel = new THREE.Mesh(softBox(width, h, 0.035), bodyMat)
   panel.add(bezel)
 
   const face = new THREE.Mesh(
@@ -1225,14 +1223,14 @@ export function createScreen({
     foot.position.y = footH / 2
     screen.add(foot)
     const neck = new THREE.Mesh(
-      new THREE.BoxGeometry(0.03, neckH + 0.02, 0.025), bodyMat)
+      softBox(0.03, neckH + 0.02, 0.025), bodyMat)
     neck.position.y = footH + neckH / 2
     screen.add(neck)
     panel.position.y = footH + neckH + h / 2
   } else if (mount === 'wall') {
     panel.position.z = 0.02
   } else { // 'arm' – rejäl tvåledad arm som SYNS
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.025), armMat)
+    const plate = new THREE.Mesh(softBox(0.14, 0.18, 0.025), armMat)
     plate.position.z = 0.012
     screen.add(plate)
     for (const dy of [-0.06, 0.06]) { // två skruvskallar på plattan
@@ -1269,11 +1267,11 @@ export function createScreen({
 // ─────────────────────────────────────────────────────────────
 export function createSurveillanceCamera({ color = 0xe8e9eb, tilt = 0.5 } = {}) {
   const cam = new THREE.Group()
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+  const bodyMat = lacquerMat(color, { roughness: 0.4 })
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.6 })
 
   // väggplatta + kort arm
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.02), bodyMat)
+  const plate = new THREE.Mesh(softBox(0.1, 0.12, 0.02), bodyMat)
   plate.position.z = 0.01
   cam.add(plate)
   const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.1, 10), bodyMat)
@@ -1288,10 +1286,10 @@ export function createSurveillanceCamera({ color = 0xe8e9eb, tilt = 0.5 } = {}) 
   cam.add(pivot)
 
   // avlångt hus med solskärm över nosen
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.2), bodyMat)
+  const body = new THREE.Mesh(softBox(0.07, 0.07, 0.2), bodyMat)
   body.position.z = 0.08
   pivot.add(body)
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.1), bodyMat)
+  const hood = new THREE.Mesh(softBox(0.075, 0.012, 0.1), bodyMat)
   hood.position.set(0, 0.042, 0.14)
   pivot.add(hood)
 

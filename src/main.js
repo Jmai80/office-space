@@ -2,7 +2,10 @@ import './style.css'
 import * as THREE from 'three'
 import { Player } from './Player.js'
 import { createFloorplan } from './Floorplan.js'
-import { floorMaterial } from './Textures.js'
+import { floorMaterial, corridorFloorMaterial } from './Textures.js'
+import { createCeiling, createKeyLights, createReflections, bakeContact } from './grafik/Ljuskarta.js'
+import { fuse } from './grafik/Geo.js'
+import { createPipeline } from './grafik/Bild.js'
 import { createNorthRoom } from './NorthRoom.js'
 import { createSouthRoom } from './SouthRoom.js'
 import { createEastRoom } from './EastRoom.js'
@@ -11,11 +14,12 @@ import { createCenterRoom } from './CenterRoom.js'
 import { createCorridor } from './Corridor.js'
 
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x1e1e24)
+scene.background = new THREE.Color(0x0b0c0e)
+scene.fog = new THREE.FogExp2(0x15191b, 0.011) // långt bort tappar luften kontrast
 
 // kamera
 const camera = new THREE.PerspectiveCamera(
-  75, window.innerWidth / window.innerHeight, 0.1, 1000
+  75, window.innerWidth / window.innerHeight, 0.08, 120
 )
 
 // spelarens "öron" – allt positionsljud i världen relaterar till denna.
@@ -53,22 +57,46 @@ window.addEventListener('keydown', () => {
 })
 
 // renderaren
-const renderer = new THREE.WebGLRenderer({ antialias: true })
-renderer.setSize(window.innerWidth, window.innerHeight)
-renderer.setPixelRatio(window.devicePixelRatio)
+// (kantutjämning och tonkurva sköts i grafik/Bild.js, därav antialias: false)
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
 renderer.shadowMap.enabled = true
-renderer.shadowMap.type = THREE.PCFSoftShadowMap // mjukare skuggkanter
+renderer.shadowMap.type = THREE.PCFShadowMap
 document.body.appendChild(renderer.domElement)
+scene.environment = createReflections(renderer)
+const pipeline = createPipeline(renderer, scene, camera)
 
-// golvet
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), floorMaterial())
-floor.receiveShadow = true
-floor.rotation.x = -Math.PI / 2
-scene.add(floor)
+// golvet: textilplattor i rummen, linoleum i korridoren. Bitarna ligger
+// kant i kant på y = 0, så fläckar och mattor behåller sina höjder.
+const addFloor = (x1, z1, x2, z2, material) => {
+  const geometry = new THREE.PlaneGeometry(x2 - x1, z2 - z1)
+  const uv = geometry.attributes.uv
+  for (let i = 0; i < uv.count; i++) { // UV i världsmeter: mönstret löper obrutet
+    uv.setXY(i, x1 + uv.getX(i) * (x2 - x1), -z2 + uv.getY(i) * (z2 - z1))
+  }
+  const floor = new THREE.Mesh(geometry, material)
+  floor.receiveShadow = true
+  floor.rotation.x = -Math.PI / 2
+  floor.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2)
+  scene.add(floor)
+}
+const carpet = floorMaterial()
+const vinyl = corridorFloorMaterial()
+addFloor(-20, -20, 20, -8, carpet)
+addFloor(-20, 8, 20, 20, carpet)
+addFloor(-20, -8, -8, 8, carpet)
+addFloor(8, -8, 20, 8, carpet)
+addFloor(-6, -6, 6, 6, carpet)
+addFloor(-8, -8, 8, -6, vinyl)
+addFloor(-8, 6, 8, 8, vinyl)
+addFloor(-8, -6, -6, 6, vinyl)
+addFloor(6, -6, 8, 6, vinyl)
+
+scene.add(createCeiling())
 
 // väggar, korridor, dörrar
 const floorplan = createFloorplan(3)
 scene.add(floorplan)
+scene.add(floorplan.userData.trim)
 
 // rummen – var och en byggd kring sin egen mitt, placerad på sin plats i världen
 const rooms = [
@@ -81,6 +109,7 @@ const rooms = [
 ]
 
 for (const [room, x, z] of rooms) {
+  fuse(room) // många små delar → få ritorder
   room.position.set(x, 0, z)
   scene.add(room)
 }
@@ -132,6 +161,17 @@ westRoom.userData.onWaterOff = () => {
   southRoom.userData.turnChairs?.()
 }
 
+// Alla målade skyltar och tavlor är färgBILDER och ska avkodas som sådana,
+// annars blir de urblekta. Fångas här för hela huset på en gång.
+scene.traverse((o) => {
+  for (const tex of [o.material?.map, o.material?.emissiveMap]) {
+    if (!tex || tex.colorSpace === THREE.SRGBColorSpace) continue
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 8
+    tex.needsUpdate = true
+  }
+})
+
 // spelaren
 const player = new Player()
 player.position.set(0, 0, 17)
@@ -169,42 +209,46 @@ for (const [room] of rooms) {
   if (room.userData.interactables) interactables.push(...room.userData.interactables)
 }
 
-// ljuset
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.6)
-scene.add(ambientLight)
+// ljuset: takbelysningen är bakad i ljuskartan, och de två armaturer som
+// är närmast spelaren får dessutom kasta riktiga skuggor
+const updateKeyLights = createKeyLights(scene)
+bakeContact(renderer, scene, [player])
 
-const directionalLight = new THREE.DirectionalLight(0xffffff, 1)
-directionalLight.position.set(5, 10, 7)
-scene.add(directionalLight)
+// lampornas skuggor ritas bara om när spelaren är nära nog att störa dem
+const lampShadows = []
+scene.traverse((o) => { if (o.isSpotLight && o.castShadow && o.parent !== scene) lampShadows.push(o) })
+for (const l of lampShadows) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true }
+const lampPos = new THREE.Vector3()
 
-// ── debug-HUD: spelarens position ──
+// ── debug-HUD: spelarens position. Bara med ?debug i adressen ──
+const debug = new URLSearchParams(location.search).has('debug')
 const hud = document.createElement('div')
-hud.style.cssText = `
-  position: fixed; top: 10px; left: 10px; z-index: 10;
-  font: 13px/1.5 monospace; color: #9fe8a0;
-  background: rgba(0, 0, 0, 0.55); padding: 6px 10px;
-  border-radius: 6px; pointer-events: none; white-space: pre;
-`
+hud.className = 'hud'
+hud.hidden = !debug
 document.body.appendChild(hud)
 
 // ── interaktionsprompt (DOM-världen, som HUD:en) ──
 const prompt = document.createElement('div')
-prompt.style.cssText = `
-  position: fixed; bottom: 14%; left: 50%; transform: translateX(-50%);
-  font: 15px monospace; color: #fff; background: rgba(0, 0, 0, 0.6);
-  padding: 8px 14px; border-radius: 8px; pointer-events: none;
-  display: none; white-space: pre;
-`
+prompt.className = 'prompt'
 document.body.appendChild(prompt)
+
+// ── kort besked när grafiknivån byts med G ──
+const toast = document.createElement('div')
+toast.className = 'toast'
+document.body.appendChild(toast)
+let toastTimer = 0
+window.addEventListener('keydown', (event) => {
+  if ((event.key !== 'g' && event.key !== 'G') || event.repeat) return
+  pipeline.cycle()
+  toast.textContent = `Grafik: ${pipeline.name}`
+  toast.classList.add('on')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => toast.classList.remove('on'), 1600)
+})
 
 // ── fokusmenyn: generisk ruta – varje fokusobjekt ritar sitt eget innehåll ──
 const focusMenu = document.createElement('div')
-focusMenu.style.cssText = `
-  position: fixed; bottom: 16%; left: 50%; transform: translateX(-50%);
-  font: 20px/1.7 monospace; color: #ddd; background: rgba(10, 10, 14, 0.75);
-  padding: 14px 26px; border-radius: 10px; pointer-events: none;
-  display: none; text-align: left; min-width: 220px;
-`
+focusMenu.className = 'focus-menu'
 document.body.appendChild(focusMenu)
 
 function renderFocusMenu() {
@@ -221,6 +265,7 @@ const objWorldPos = new THREE.Vector3() // återanvänds varje frame
 const playerForward = new THREE.Vector3()
 const toObj = new THREE.Vector3()
 let aimed = null
+let promptText = ''
 
 function updateAim() {
   // 1) precisionssiktet: strålen genom skärmens mitt (som förut)
@@ -256,9 +301,14 @@ function updateAim() {
   }
 
   if (aimed) {
-    prompt.textContent = aimed.userData.hint
-      ?? `${aimed.userData.label ?? 'Objekt'} – tryck I för att använda`
-    prompt.style.display = 'block'
+    const text = aimed.userData.hint ?? aimed.userData.label ?? 'Objekt'
+    if (text !== promptText) { // tangenten ritas som en tangent
+      promptText = text
+      const key = document.createElement('kbd')
+      key.textContent = 'I'
+      prompt.replaceChildren(key, text)
+    }
+    prompt.style.display = 'flex'
   } else {
     prompt.style.display = 'none'
   }
@@ -335,11 +385,13 @@ function animate() {
   requestAnimationFrame(animate)
 
   const delta = clock.getDelta()
-  player.update(delta, (focusMode || player.userData.frozen) ? noKeys : keys, playerColliders)
+  // steget får aldrig bli längre än kollisionsstrålen (0,4 m): hackar bilden
+  // till går man hellre lite kortare än rakt igenom väggen
+  player.update(Math.min(delta, 1 / 15), (focusMode || player.userData.frozen) ? noKeys : keys, playerColliders)
 
   for (const hook of frameHooks) hook(player, delta, cutscene)
 
-  hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
+  if (debug) hud.textContent = `x: ${player.position.x.toFixed(2)}\n`
                 + `z: ${player.position.z.toFixed(2)}\n`
                 + `rot: ${player.rotation.y.toFixed(2)}`
 
@@ -372,9 +424,17 @@ function animate() {
   camera.position.copy(finalCamPos)
   camera.lookAt(finalLookAt)
 
+  // närbild på en pryl: gå ur vägen om kameran hamnar i figurens huvud
+  player.visible = !(focusMode && !focusMode.userData.cinematic && camera.position.distanceTo(cameraTarget) < 0.7)
+
   if (!focusMode) updateAim()
 
-  renderer.render(scene, camera)
+  updateKeyLights(player.position)
+  for (const l of lampShadows) {
+    if (l.getWorldPosition(lampPos).distanceTo(player.position) < 7) l.shadow.needsUpdate = true
+  }
+  pipeline.measure(delta)
+  pipeline.render(clock.elapsedTime)
 }
 
 animate()
@@ -382,5 +442,5 @@ animate()
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight
   camera.updateProjectionMatrix()
-  renderer.setSize(window.innerWidth, window.innerHeight)
+  pipeline.resize()
 })

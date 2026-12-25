@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { sharp } from './grafik/Geo.js'
+import { weaveNormal } from './grafik/Ytor.js'
 
 // Kontorspalett – delas av alla mattor så de blir olika men enhetliga
 const RUG_BASE   = '#6e7d88' // dov blågrå
@@ -11,7 +13,7 @@ function rugTexture({ ratio, style }) {
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
-  const ctx = canvas.getContext('2d')
+  const ctx = sharp(canvas, 4)
 
   // mattans form: rundad rektangel på TRANSPARENT botten –
   // alfakanalen klipper ut silhuetten ur plangeometrin
@@ -62,7 +64,15 @@ function rugTexture({ ratio, style }) {
     ctx.strokeRect(8, 8, W - 16, H - 16)
   }
 
-  return new THREE.CanvasTexture(canvas)
+  // luggen: tusentals korta trådar som drar tonen lite åt båda håll
+  for (let i = 0; i < 16000; i++) {
+    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(20,24,28,0.10)' : 'rgba(255,250,240,0.08)'
+    ctx.fillRect(Math.random() * W, Math.random() * H, 0.4, 1.4)
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  return tex
 }
 
 // Matta. Platt "decal" på golvet, origo i mitten. Slumpad stil per
@@ -79,6 +89,8 @@ export function createRug({ width = 2.2, depth = 1.5, style } = {}) {
     transparent: true,   // krävs för att alfa-hörnen ska klippa
     roughness: 0.95,     // textil är matt
   })
+  mat.normalMap = weaveNormal().clone()
+  mat.normalMap.repeat.set(width / 0.12, depth / 0.12)
   // decal-lärdomen från badrumsgolvet: bias djupet, inte bara höjden
   mat.polygonOffset = true
   mat.polygonOffsetFactor = -2

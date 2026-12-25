@@ -2,17 +2,13 @@ import * as THREE from 'three'
 import { buildWalls } from './WallBuilder.js'
 import { wallMaterial } from './Textures.js'
 
-export function createFloorplan(height) {
-  const base    = wallMaterial('#b0a99f', '#8f897f')  // neutral grundton
-  const northMat = wallMaterial('#9fb1c6', '#76869b') // dämpat blått
-  const southMat = wallMaterial('#a9bf9c', '#7f9472') // dämpat grönt
-  const eastMat  = wallMaterial('#ccb188', '#9e8456') // sand
-  const westMat  = wallMaterial('#c2a6b4', '#937787') // dämpat rosa
-  const room1Mat = wallMaterial('#bdb6a6', '#938c7d') // varmt grått
-
+// Väggarnas läge i huset. Egen funktion, för ljuskartan behöver veta var
+// väggarna står långt innan (och utan att) någon bygger dem.
+export function wallSpecs(m = {}) {
+  const { northMat, southMat, eastMat, westMat, room1Mat } = m
   const door = (at) => ({ at, width: 1.2 })
 
-  const walls = [
+  return [
     // norra/södra skalet (= bortre vägg i norra/södra rummet)
     { x1: -20, z1: -20, x2: 20, z2: -20, material: northMat },
     { x1: -20, z1:  20, x2: 20, z2:  20, material: southMat },
@@ -39,6 +35,16 @@ export function createFloorplan(height) {
     { x1: -6, z1: -6, x2: -6, z2:  6, material: room1Mat },
     { x1:  6, z1: -6, x2:  6, z2:  6, material: room1Mat },
   ]
+}
 
-  return buildWalls(walls, height, base)
+export function createFloorplan(height) {
+  const base    = wallMaterial('#b0a99f')  // neutral grundton
+  const northMat = wallMaterial('#9fb1c6') // dämpat blått
+  const southMat = wallMaterial('#a9bf9c') // dämpat grönt
+  const eastMat  = wallMaterial('#ccb188') // sand
+  const westMat  = wallMaterial('#c2a6b4') // dämpat rosa
+  const room1Mat = wallMaterial('#bdb6a6') // varmt grått
+
+  return buildWalls(
+    wallSpecs({ northMat, southMat, eastMat, westMat, room1Mat }), height, base)
 }

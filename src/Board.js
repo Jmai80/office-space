@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { softBox, sharp } from './grafik/Geo.js'
+import { lacquerMat } from './grafik/Ytor.js'
 
 // Generisk tavla/skylt: en ram med en platt yta. Byggs i XY-planet,
 // ytan vänd mot +z, baksidan vid origo så den sitter platt mot en vägg.
@@ -13,9 +15,7 @@ export function createBoard({
 } = {}) {
   const board = new THREE.Group()
 
-  const frameMat = new THREE.MeshStandardMaterial({
-    color: frameColor, metalness: 0.2, roughness: 0.6,
-  })
+  const frameMat = lacquerMat(frameColor)
   const face = faceMaterial
     || new THREE.MeshStandardMaterial({ color: faceColor, roughness: 0.9 })
 
@@ -23,9 +23,19 @@ export function createBoard({
 
   // ramkroppen (hela tavlan) – ytan blir lite mindre, så ramen syns runtom
     if (frame) {
-        const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), frameMat)
-        backing.castShadow = true
+        // baksida + fyra lister i stället för en låda: ytan ligger INFÄLLD
+        // i ramen, och listerna kastar en tunn skugga in över den
+        const backing = new THREE.Mesh(softBox(width - 0.02, height - 0.02, depth), frameMat)
         board.add(backing)
+        for (const [w, h, x, y] of [
+          [width, frameT, 0, (height - frameT) / 2], [width, frameT, 0, -(height - frameT) / 2],
+          [frameT, height, (width - frameT) / 2, 0], [frameT, height, -(width - frameT) / 2, 0],
+        ]) {
+          const bar = new THREE.Mesh(softBox(w, h, depth + 0.03, 0.008, 2), frameMat)
+          bar.position.set(x, y, 0.015)
+          bar.castShadow = true
+          board.add(bar)
+        }
     }
 
   // själva ytan, strax framför ramens framsida
@@ -34,6 +44,7 @@ export function createBoard({
     face
   )
   panel.position.z = depth / 2 + 0.002
+  panel.receiveShadow = true
   board.add(panel)
 
   return board
@@ -49,7 +60,7 @@ export function whiteboardFace({ variant = 'kanban' } = {}) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 256
-  const ctx = canvas.getContext('2d')
+  const ctx = sharp(canvas, 2)
 
   ctx.fillStyle = '#f6f7f5'
   ctx.fillRect(0, 0, 512, 256)
@@ -210,7 +221,7 @@ export function deStijlFace() {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 512
-  const ctx = canvas.getContext('2d')
+  const ctx = sharp(canvas, 2)
 
   const white = '#f4f2ea', black = '#1a1a1a'
   const red = '#c8102e', blue = '#16387a', yellow = '#f4c800'
@@ -244,7 +255,7 @@ export function modernFace() {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 512
-  const ctx = canvas.getContext('2d')
+  const ctx = sharp(canvas, 2)
 
   const rand   = (min, max) => min + Math.random() * (max - min)
   const choice = (arr) => arr[Math.floor(Math.random() * arr.length)]
@@ -306,7 +317,7 @@ export function basicPaintingFace({ motif } = {}) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 384
-  const ctx = canvas.getContext('2d')
+  const ctx = sharp(canvas, 2)
 
   const rand = (a, b) => a + Math.random() * (b - a)
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
@@ -455,7 +466,7 @@ export function bulletinFace() {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 384
-  const ctx = canvas.getContext('2d')
+  const ctx = sharp(canvas, 2)
   const rand = (a, b) => a + Math.random() * (b - a)
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 

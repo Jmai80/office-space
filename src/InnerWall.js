@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { meterBox } from './grafik/Geo.js'
+import { plasterMat } from './grafik/Ytor.js'
 
 // Innervägg. Byggs längs sin lokala X-axel, centrerad i origo, golv y=0.
 // doorWidth: 0 ger en hel vägg. doorOffset flyttar öppningen längs väggen.
@@ -8,10 +10,10 @@ export function createInnerWall({
   color = 0xdedbd2,
 } = {}) {
   const wall = new THREE.Group()
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
+  const mat = plasterMat(color)
 
   const addSegment = (w, h, x, y) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, thickness), mat)
+    const m = new THREE.Mesh(meterBox(w, h, thickness), mat)
     m.position.set(x, y, 0)
     wall.add(m)
   }

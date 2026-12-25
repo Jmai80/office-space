@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { softBox } from './grafik/Geo.js'
 
 // ─────────────────────────────────────────────────────────────
 // Skrivbordstillbehör: tangentbord och mus.
@@ -17,7 +18,7 @@ export function createKeyboard({ width = 0.42, color = 0x2e2e33 } = {}) {
   const accentMat = new THREE.MeshStandardMaterial({ color: 0x3a3a42, roughness: 0.45 })
 
   // ── basplattan: tunn kil – bakkanten aningen högre än framkanten ──
-  const base = new THREE.Mesh(new THREE.BoxGeometry(width, 0.014 * s, depth), bodyMat)
+  const base = new THREE.Mesh(softBox(width, 0.014 * s, depth), bodyMat)
   base.position.y = 0.007 * s
   base.rotation.x = 0.06 // liten lutning mot användaren, som riktiga bord-tangentbord
   keyboard.add(base)
@@ -49,7 +50,7 @@ export function createKeyboard({ width = 0.42, color = 0x2e2e33 } = {}) {
       const w = widths[k] * unit
       const isModifier = widths[k] !== 1 // bredare tangent = mörkare (accent)
       const key = new THREE.Mesh(
-        new THREE.BoxGeometry(w - gap, keyH, keyD - gap),
+        softBox(w - gap, keyH, keyD - gap),
         isModifier ? accentMat : keyMat
       )
       key.position.set(
@@ -91,7 +92,7 @@ export function createMouse({ length = 0.11, color = 0x2e2e33 } = {}) {
 
   // ── skarven mellan knapparna: tunn mörk linje längs framhalvan ──
   const seam = new THREE.Mesh(
-    new THREE.BoxGeometry(0.0015 * s, 0.002 * s, 0.028 * s), darkMat)
+    softBox(0.0015 * s, 0.002 * s, 0.028 * s), darkMat)
   seam.position.set(0, 0.0335 * s, 0.032 * s)
   seam.rotation.x = 0.24 // följ kupolens fall mot framkanten
   mouse.add(seam)
