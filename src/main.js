@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Player } from './Player.js'
 import { createFloorplan } from './Floorplan.js'
 import { floorMaterial, corridorFloorMaterial } from './Textures.js'
-import { createCeiling, createKeyLights, createReflections, bakeContact } from './grafik/Ljuskarta.js'
+import { createCeiling, createKeyLights, createReflections, bakeContact, power } from './grafik/Ljuskarta.js'
 import { fuse } from './grafik/Geo.js'
 import { createPipeline } from './grafik/Bild.js'
 import { createNorthRoom } from './NorthRoom.js'
@@ -12,6 +12,7 @@ import { createEastRoom } from './EastRoom.js'
 import { createWestRoom } from './WestRoom.js'
 import { createCenterRoom } from './CenterRoom.js'
 import { createCorridor } from './Corridor.js'
+import { createBlackout } from './Stromavbrott.js'
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0x0b0c0e)
@@ -106,6 +107,7 @@ const rooms = [
   [createWestRoom(audioListener),  -14,   0],
   [createCenterRoom(),  0,   0],
   [createCorridor(audioListener),    0, 0],
+  [createBlackout(audioListener),    0, 0], // inget rum, utan kapitlet efter mötet
 ]
 
 for (const [room, x, z] of rooms) {
@@ -172,6 +174,11 @@ scene.traverse((o) => {
   }
 })
 
+// Mötet slut → strömmen går. South ropar, kapitlet erbjuder, main knyter.
+const blackout = rooms[6][0]
+blackout.userData.setScreen(southRoom.userData.meetingTv)
+southRoom.userData.onMeetingDone = () => blackout.userData.start(5)
+
 // spelaren
 const player = new Player()
 player.position.set(0, 0, 17)
@@ -203,6 +210,14 @@ if (new URLSearchParams(location.search).get('beat') === 'meeting') {
 
 
 
+// ?beat=blackout: strömavbrottet direkt, med teknikdörren upplåst
+if (new URLSearchParams(location.search).get('beat') === 'blackout') {
+  player.position.set(-4, 0, 14)
+  player.rotation.y = -Math.PI / 2
+  northRoom.userData.interactables[0].userData.locked = false
+  window.addEventListener('keydown', () => blackout.userData.start(0.5), { once: true })
+}
+
 // allt som spelaren kan interagera med
 const interactables = []
 for (const [room] of rooms) {
@@ -214,9 +229,29 @@ for (const [room] of rooms) {
 const updateKeyLights = createKeyLights(scene)
 bakeContact(renderer, scene, [player])
 
+// allt som drar ström: lampor och lysande ytor, med rummets propp
+const mains = []
+rooms.slice(0, 6).forEach(([room], zone) => {
+  const seen = new Set()
+  const visit = (o) => {
+    if (o.userData.eyes) return // gestalten går inte på el
+    if (o === southRoom.userData.meetingTv) return // den skärmen har något att säga
+    if (o.isLight) mains.push({ on: o, key: 'intensity', zone })
+    const m = o.material
+    if (m?.emissive && m.emissive.getHex() && !seen.has(m)) {
+      seen.add(m)
+      mains.push({ on: m, key: 'emissiveIntensity', zone })
+    }
+    o.children.forEach(visit)
+  }
+  visit(room)
+})
+
 // lampornas skuggor ritas bara om när spelaren är nära nog att störa dem
 const lampShadows = []
-scene.traverse((o) => { if (o.isSpotLight && o.castShadow && o.parent !== scene) lampShadows.push(o) })
+scene.traverse((o) => {
+  if (o.isSpotLight && o.castShadow && o.parent !== scene && !o.userData.ownShadow) lampShadows.push(o)
+})
 for (const l of lampShadows) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true }
 const lampPos = new THREE.Vector3()
 
@@ -338,7 +373,7 @@ function exitFocus() {
   focusMenu.style.display = 'none'
 }
 
-const cutscene = { enter: enterFocus, exit: exitFocus } // regi-API till rummen
+const cutscene = { enter: enterFocus, exit: exitFocus, refresh: renderFocusMenu, active: () => !!focusMode } // regi-API till rummen
 
 window.addEventListener('keydown', (event) => {
   if (focusMode) {
@@ -434,7 +469,12 @@ function animate() {
     if (l.getWorldPosition(lampPos).distanceTo(player.position) < 7) l.shadow.needsUpdate = true
   }
   pipeline.measure(delta)
+  // Strömlösa lampor: skruva ner, rita, skruva tillbaka. Då kan rummen
+  // fortsätta styra sina egna lampor utan att veta att proppen har gått.
+  const dimmed = power.some((p) => p < 1) ? mains.filter((m) => power[m.zone] < 1) : []
+  for (const m of dimmed) { m.was = m.on[m.key]; m.on[m.key] = m.was * power[m.zone] }
   pipeline.render(clock.elapsedTime)
+  for (const m of dimmed) m.on[m.key] = m.was
 }
 
 animate()

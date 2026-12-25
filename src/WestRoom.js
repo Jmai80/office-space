@@ -102,13 +102,13 @@ export function createWestRoom(audioListener) {
 
   // naivistisk båt-målning på västra väggen
   const kidsPainting = createBasicPainting({height: 1.2, width: 2.4, motif: 'boat'})          // slumpar hus eller båt
-  kidsPainting.position.set(-5.85, 1.3, -1)            // mot väggen, nudgad ut
+  kidsPainting.position.set(-5.85, 1.8, -1)            // mot väggen, nudgad ut
   kidsPainting.rotation.y = Math.PI / 2                          // rotera efter vägg som vanligt
   room.add(kidsPainting)
 
   // naivistisk hus-målning på norra väggen
   const housePainting = createBasicPainting({height: 1.2, width: 2.4, motif: 'house'})          // slumpar hus eller båt
-  housePainting.position.set(0, 1.3, -7.8)            // mot väggen, nudgad ut
+  housePainting.position.set(0, 1.8, -7.8)            // mot väggen, nudgad ut
   room.add(housePainting)
 
   // ── badrummet: hela bredden, z 4.4–7.9 ──

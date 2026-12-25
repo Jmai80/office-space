@@ -35,7 +35,7 @@ export function createEastRoom(audioListener) {
 
   // modern målning på bortre väggen (−z), vänd in i rummet (+z)
   const modernPainting = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  modernPainting.position.set(2, 1.2, -7.85)
+  modernPainting.position.set(2, 1.8, -7.85)
   room.add(modernPainting)
 
   // litet bord med kaffebryggare till vänster om tavlan, norra väggen
@@ -128,19 +128,19 @@ export function createEastRoom(audioListener) {
 
   // anslagstavla på västra väggen, söder om strömbrytaren
   const bulletinBoard = createBulletinBoard()
-  bulletinBoard.position.set(-5.85, 1.5, 2.8)
+  bulletinBoard.position.set(-5.85, 1.7, 2.8)
   bulletinBoard.rotation.y = Math.PI / 2 // vänd in i rummet (+x)
   room.add(bulletinBoard)
 
   // tejprester bredvid anslagstavlan
   const tapeResidue = createTapeResidue()
-  tapeResidue.position.set(-5.86, 1.55, 3.9) // strax söder om anslagstavlan
+  tapeResidue.position.set(-5.86, 1.7, 3.9) // strax söder om anslagstavlan
   tapeResidue.rotation.y = Math.PI / 2
   room.add(tapeResidue)
 
   // modern målning på östra väggen, mellan stolarna, vänd in mot rummet (−x)
   const modernPainting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  modernPainting2.position.set(5.88, 1.2, 0)
+  modernPainting2.position.set(5.88, 1.8, 0)
   modernPainting2.rotation.y = -Math.PI / 2
   room.add(modernPainting2)
 

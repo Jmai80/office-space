@@ -138,12 +138,12 @@ export function createNorthRoom(audioListener) {
 
   // whiteboard på norra väggen framför skrivborden
   const whiteboard = createBoard({ width: 3.1, height: 2.2, faceMaterial: whiteboardFace() })
-  whiteboard.position.set(10.88, 1.5, -5.88) // strax framför väggen, i ögonhöjd
+  whiteboard.position.set(10.88, 1.65, -5.88) // strax framför väggen, i ögonhöjd
   room.add(whiteboard)
 
   // stor målning på östra väggen, vänd in i rummet (−x)
   const rightIntoRoomPainting = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  rightIntoRoomPainting.position.set(19.88, 1.75, -.5)
+  rightIntoRoomPainting.position.set(19.88, 1.8, -.5)
   rightIntoRoomPainting.rotation.y = -Math.PI / 2
   room.add(rightIntoRoomPainting)
 
@@ -178,19 +178,19 @@ export function createNorthRoom(audioListener) {
 
   // två tavlor på västra väggen
   const painting1 = createBoard({ width: 2.4, height: 1.2, faceMaterial: deStijlFace() })
-  painting1.position.set(-19.88, 1.2, -2)
+  painting1.position.set(-19.88, 1.8, -2)
   painting1.rotation.y = Math.PI / 2
   room.add(painting1)
 
   const painting2 = createBoard({ width: 2.4, height: 1.2, faceMaterial: deStijlFace() })
-  painting2.position.set(-19.88, 1.2, 2)
+  painting2.position.set(-19.88, 1.8, 2)
   painting2.rotation.y = Math.PI / 2
   painting2.rotation.z = Math.PI
   room.add(painting2)
 
   // en modernistisk tavla på södra väggen
   const painting3 = createBoard({ width: 2.4, height: 1.2, faceMaterial: modernFace() })
-  painting3.position.set(-12, 1.2, 5.88)
+  painting3.position.set(-12, 1.8, 5.88)
   painting3.rotation.y = Math.PI
   room.add(painting3)
 

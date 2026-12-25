@@ -155,6 +155,7 @@ const uniforms = {
   uFieldDir: { value: null },
   uContact: { value: white },
   uWest: { value: 1 },
+  uPower: { value: [1, 1, 1, 1, 1, 1] }, // en propp per rum, se ZONES
 }
 
 const PARS = /* glsl */`
@@ -164,12 +165,21 @@ const FRAG_PARS = /* glsl */`
 varying vec3 vHouse;
 uniform sampler2D uFieldRGB, uFieldDir, uContact;
 uniform float uWest;
+uniform float uPower[6];
+float zonePower(vec2 q) { // vilket rum står punkten i?
+  if (q.y < -8.0) return uPower[0];
+  if (q.y > 8.0) return uPower[1];
+  if (q.x > 8.0) return uPower[2];
+  if (q.x < -8.0) return uPower[3];
+  return max(abs(q.x), abs(q.y)) < 6.0 ? uPower[4] : uPower[5];
+}
 vec3 houseLight(vec3 p, vec3 n, out float level) {
   // stå en decimeter UT från ytan: väggar ska läsa sitt eget rum
   vec2 uv = (p.xz + n.xz * 0.24) / 40.0 + 0.5;
   vec4 c = texture2D(uFieldRGB, uv);
   vec3 d = texture2D(uFieldDir, uv).xyz;
-  vec3 e = c.rgb + vec3(1.0, 0.87, 0.68) * c.a * uWest + vec3(0.030, 0.034, 0.040);
+  float mains = zonePower(p.xz + n.xz * 0.24);
+  vec3 e = (c.rgb + vec3(1.0, 0.87, 0.68) * c.a * uWest) * mains + mix(vec3(0.026, 0.034, 0.046), vec3(0.030, 0.034, 0.040), mains);
   // samma lampa står flackare ju högre upp på väggen man kommer
   vec3 L = normalize(vec3(d.x, d.y * max(3.0 - p.y, 0.15) / 3.0, d.z));
   float direct = max(dot(n, L), 0.0);
@@ -201,11 +211,25 @@ THREE.MeshStandardMaterial.prototype.onBeforeCompile = function (shader) {
     `)
 }
 
+// ── proppskåpet: ström per rum. Samma ordning som rooms i main.js ──
+export const ZONES = { north: 0, south: 1, east: 2, west: 3, center: 4, corridor: 5 }
+const zoneOf = (x, z) => z < -8 ? 0 : z > 8 ? 1 : x > 8 ? 2 : x < -8 ? 3 : Math.max(Math.abs(x), Math.abs(z)) < 6 ? 4 : 5
+export const power = uniforms.uPower.value
+const tubes = [] // { mat, zone, west }
+let westLevel = 1
+function updateTubes() {
+  for (const t of tubes) t.mat.emissiveIntensity = 1.9 * power[t.zone] * (t.west ? westLevel : 1)
+}
+export function setPower(zone, level) {
+  power[zone] = level
+  updateTubes()
+}
+
 // Strömbrytaren i väster: 0 = släckt, 1 = tänt
-let westMat = null
 export function setWestLights(level) {
   uniforms.uWest.value = Math.max(level, 0.09) // släckt är mörkt, men man ska hitta ut
-  if (westMat) westMat.emissiveIntensity = 1.9 * level
+  westLevel = level
+  updateTubes()
 }
 
 // ── det blanka i världen behöver något att spegla: ett litet låtsasrum ──
@@ -338,8 +362,13 @@ export function createCeiling() {
   for (const p of panels) {
     const g = new THREE.PlaneGeometry(1.14, 0.54)
     g.rotateX(Math.PI / 2); g.translate(p.x, CEIL - 0.012, p.z)
-    const key = p.group ?? (p.power ? p.color.join() : 'dead')
-    if (!groups.has(key)) groups.set(key, { geos: [], mat: glow(p.color, p.power ? 1 : 0) })
+    const zone = zoneOf(p.x, p.z)
+    const key = p.power ? [zone, p.group, p.color].join() : 'dead'
+    if (!groups.has(key)) {
+      const mat = glow(p.color, p.power ? 1 : 0)
+      groups.set(key, { geos: [], mat })
+      if (p.power) tubes.push({ mat, zone, west: p.group === 'west' })
+    }
     groups.get(key).geos.push(g)
     for (const [w, d, dx, dz] of [[1.2, 0.03, 0, 0.285], [1.2, 0.03, 0, -0.285], [0.03, 0.6, 0.585, 0], [0.03, 0.6, -0.585, 0]]) {
       const f = new THREE.BoxGeometry(w, 0.02, d)
@@ -347,8 +376,7 @@ export function createCeiling() {
       frames.push(f)
     }
   }
-  for (const [key, { geos, mat }] of groups) {
-    if (key === 'west') westMat = mat
+  for (const { geos, mat } of groups.values()) {
     ceiling.add(new THREE.Mesh(mergeGeometries(geos), mat))
   }
   ceiling.add(new THREE.Mesh(mergeGeometries(frames), new THREE.MeshStandardMaterial({ color: 0xe4e3dc, roughness: 0.5 })))
@@ -372,7 +400,8 @@ export function createKeyLights(scene) {
   })
   const slots = [null, null]
   return (pos) => {
-    const lit = panels.filter((p) => p.power > 0 && (p.group !== 'west' || uniforms.uWest.value > 0.5))
+    const lit = panels.filter((p) => p.power > 0 && power[zoneOf(p.x, p.z)] > 0.5
+      && (p.group !== 'west' || uniforms.uWest.value > 0.5))
     for (const p of lit) p.d = Math.hypot(p.x - pos.x, p.z - pos.z)
     lit.sort((a, b) => a.d - b.d)
     const near = lit.slice(0, 2)
@@ -380,7 +409,8 @@ export function createKeyLights(scene) {
     for (const p of near) if (!slots.includes(p)) slots[slots.indexOf(null)] = p
     for (let i = 0; i < 2; i++) {
       const p = slots[i]
-      const w = THREE.MathUtils.smoothstep(lit[2].d - p.d, 0, 1.6) * THREE.MathUtils.smoothstep(8 - p.d, 0, 2)
+      if (!p) { lights[i].intensity = 0; continue } // strömlöst
+      const w = THREE.MathUtils.smoothstep((lit[2]?.d ?? 99) - p.d, 0, 1.6) * THREE.MathUtils.smoothstep(8 - p.d, 0, 2)
       lights[i].position.set(p.x, CEIL - 0.06, p.z)
       lights[i].target.position.set(p.x, 0, p.z)
       lights[i].target.updateMatrixWorld()

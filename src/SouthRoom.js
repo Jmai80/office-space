@@ -288,12 +288,13 @@ export function createSouthRoom(audioListener) {
         setTimeout(() => { if (exitSound.isPlaying) exitSound.stop() }, 350)
         cutscene.exit() // först NU släpps spelaren – den är utom synhåll
         meeting = 'done'
+        room.userData.onMeetingDone?.() // main.js knyter: strömmen går
       }
     }
   }
   // ── whiteboard på väggen bakom chefsstolen (västra väggen) ──
   const whiteboard = createBoard({ width: 2.4, height: 1.2, faceMaterial: whiteboardFace() })
-  whiteboard.position.set(-19.85, 1.5, 0) // strax framför väggen, i ögonhöjd
+  whiteboard.position.set(-19.85, 1.75, 0) // strax framför väggen, i ögonhöjd
   whiteboard.rotation.y = Math.PI / 2      // ytan vänd in mot rummet (+x)
   room.add(whiteboard)
 
@@ -304,14 +305,15 @@ export function createSouthRoom(audioListener) {
 
   // anslagstavla på norra väggens östra del, nära hörnet
   const bulletinBoard = createBulletinBoard()
-  bulletinBoard.position.set(12, 1.5, -5.86)
+  bulletinBoard.position.set(12, 1.7, -5.86)
   room.add(bulletinBoard)
 
   // ── de Stijl-målning, till höger om ingången (norra väggen) ──
   const painting = createBoard({ width: 1, height: 1, faceMaterial: deStijlFace() })
-  painting.position.set(-2.5, 1.6, -5.86) // norra väggens insida, i ögonhöjd
+  painting.position.set(-2.5, 1.8, -5.86) // norra väggens insida, i ögonhöjd
   room.add(painting)                        // ytan vänd mot +z, in i rummet
 
+  room.userData.meetingTv = meetingTv // strömavbrottet lånar skärmen
   room.userData.interactables = [glassWall.userData.door]
   room.userData.obstacles = [glassWall, statue]
 

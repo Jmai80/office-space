@@ -21,7 +21,7 @@ export function createCorridor(audioListener) {
 
   // anslagstavla på mittenrummets yttervägg, östra benet – nära spelarstarten
   const board = createBulletinBoard()
-  board.position.set(6.11, 1.45, 2.5)
+  board.position.set(6.11, 1.65, 2.5)
   board.rotation.y = Math.PI / 2 // vänd ut i korridoren (+x)
   corridor.add(board)
 
