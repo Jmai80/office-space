@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { solids } from './Kollision.js'
 import { createPlant, createFlower } from './Plant.js'
 import { createBoard, 
   modernFace, 
@@ -531,7 +532,12 @@ export function createEastRoom(audioListener) {
   }
 
   room.userData.interactables = [radio, kitchenGlassFront.userData.door, waterCooler, tv, coffeeMaker]
-  room.userData.obstacles = [kitchenGlassFront, kitchenGlassSide]
+  room.userData.obstacles = [
+    kitchenGlassFront, kitchenGlassSide,
+    ...solids([table, table1, table2, cabinet, vendingMachine, drinkMachine, waterCooler, kitchenette, fridge]),
+    ...solids([chair1, chair2, chair3, chair4, chair5, chair6], 0.46),
+    ...solids([plant], 0.36),
+  ]
 
   return room
 }

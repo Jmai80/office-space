@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { solids } from './Kollision.js'
 import { createDesk } from './Desk.js'
 import { createMirror } from './Mirror.js'
 import { createCabinet } from './Cabinet.js'
@@ -506,13 +507,13 @@ export function createNorthRoom(audioListener) {
     }
   }
 
+  // möbler stoppar spelaren men ignoreras av kameran
   room.userData.obstacles = [
-  glassWall, glassWall2,
-  // möbler: stoppar spelaren, ignoreras av kameran
-  desk, desk2, desk3, desk4, desk5, desk6,
-  cabinet, bookshelf, serverRack,
-  waterCoolerStation,
-]
+    glassWall, glassWall2,
+    ...solids([desk, desk2, desk3, desk4, desk5, desk6, cabinet, bookshelf, serverRack, waterCoolerStation, wastebasket]),
+    ...solids([guardChair, officeChair1, officeChair2, officeChair3, officeChair4], 0.5),
+    ...solids([lamp, plant2], 0.36), ...solids([plant], 0.7),
+  ]
   room.userData.interactables = [glassWall.userData.door, keypad, waterCooler, guardScreen]
 
   return room

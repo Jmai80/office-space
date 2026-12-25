@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { solids } from './Kollision.js'
 import { createCabinet } from './Cabinet.js'
 import { createPlant } from './Plant.js'
 
@@ -20,6 +21,8 @@ export function createCenterRoom() {
   const plant = createPlant()
   plant.position.set(4.5, 0, 4.5) // bortre hörnet
   room.add(plant)
+
+  room.userData.obstacles = [...solids([eastCabinet, westCabinet]), ...solids([plant], 0.36)]
 
   return room
 }

@@ -22,7 +22,7 @@ import { createOneShotSound } from './Appliance.js'
 
 const SOLUTION = ['blue', 'pink', 'yellow', 'green'] // norr, väster, öster, söder: väggarnas färger
 const FUSES = [ // i den ordning de listas i centralen – inte lösningen!
-  { id: 'green', name: 'Grön', color: 0x4fae5c, at: [-14.4, 1.0, 14.35], note: 'Efter mig slocknade allt.' },
+  { id: 'green', name: 'Grön', color: 0x4fae5c, at: [-14.82, 1.0, 14.98], note: 'Efter mig slocknade allt.' },
   { id: 'yellow', name: 'Gul', color: 0xe0a32e, at: [16.38, 0.9, -3.3], note: 'Jag kom när vattnet hade tystnat.' },
   { id: 'blue', name: 'Blå', color: 0x4a86d8, at: [-14.42, 0.77, -19.1], note: 'Här såg du mig, men bara på bild.' },
   { id: 'pink', name: 'Rosa', color: 0xd9729c, at: [-19.05, 0.08, 7.45], note: 'Jag gick före musiken. Du torkade aldrig spegeln.' },

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { solids } from './Kollision.js'
 import { createBookshelf } from './BookShelf.js'
 import { createCabinet } from './Cabinet.js'
 import { createPlant } from './Plant.js'
@@ -315,7 +316,12 @@ export function createSouthRoom(audioListener) {
 
   room.userData.meetingTv = meetingTv // strömavbrottet lånar skärmen
   room.userData.interactables = [glassWall.userData.door]
-  room.userData.obstacles = [glassWall, statue]
+  room.userData.obstacles = [
+    glassWall,
+    ...solids([statue, table, desk, tallShelf, shelf2, shelf3, shelf4, cabinet]),
+    ...solids(meetingChairs, 0.5), // lådan sitter på stolen och följer med när den snurrar
+    ...solids([plantByShelf, cornerPlant], 0.36),
+  ]
 
   return room
 }

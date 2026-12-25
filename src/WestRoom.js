@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { solids } from './Kollision.js'
 import { setWestLights } from './grafik/Ljuskarta.js'
 import { createDesk } from './Desk.js'
 import { createLaptop } from './Laptop.js'
@@ -366,6 +367,10 @@ room.userData.onFigureVisit = () => {
 
   // solida delar som spelare och kamera ska krocka med
   room.userData.colliders = [bathWall, bathDoor]
+  room.userData.obstacles = [
+    ...solids([desk, bookcase, shower, toilet, sink]),
+    ...solids([chair], 0.46), ...solids([floorLamp, plant], 0.36),
+  ]
   room.userData.interactables = [bathDoor, lightSwitch, shower]
 
   return room
